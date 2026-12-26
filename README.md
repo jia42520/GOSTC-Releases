@@ -1,6 +1,6 @@
 # GOSTC 下载中心
 
-[发行版 v2.0.11-6b.20261227-6](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261227-6) · [全部 SHA-256](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-6/SHA256SUMS.txt) · [浏览器安装说明](https://github.com/jia42520/GOSTC-Releases/blob/v2.0.11-6b.20261227-6/INSTALL.md)
+[发行版 v2.0.11-6b.20261227-6](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261227-6) · [全部 SHA-256](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-6/SHA256SUMS.txt) · [安装、升级与恢复说明](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md)
 
 所有安装包、节点包和客户端均可直接下载，无需 GitHub 账号。普通用户选「客户端」，部署面板的管理员可直接使用下方 Debian 13 命令。
 
@@ -18,13 +18,19 @@ Intel 和 AMD 64 位处理器选 x64（amd64），Apple 芯片和其他 64 位 A
 
 ## Debian 13 一键安装
 
-适用于启用了 systemd 的全新 amd64 或 arm64 主机。以 root 身份执行以下整行命令。普通用户将最后的 `sh "$f" --online` 改为 `sudo sh "$f" --online`。命令会校验脚本，脚本再校验对应架构的程序。仅做预检请在 `--online` 后加 `--check`。
+在运行 systemd 的 Debian 13 服务器上以 root 执行。支持 amd64 和 arm64，需要 Bash、curl 与 CA 证书，无需登录 GitHub。普通用户可先执行 `sudo -i` 进入 root 终端。
 
-```sh
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-6/install.sh -o "$f"; echo '30317eea3fd8a4ce2172084fe5dd444cbeacf805594ed23d05102a84f631241a  '"$f" | sha256sum -c -; sh "$f" --online)
+```bash
+g=$(curl -qfsS --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}"
 ```
 
-需要 curl 和 CA 证书。如果系统缺少依赖，安装时需能访问 Debian 软件源。脚本默认使用 `127.0.0.1:8080`。远程部署请保持安装终端开启，在自己的电脑建立 SSH 转发，按提示打开带一次性令牌的完整链接，创建管理员并设置密码。不要把安装链接发给他人。新装默认关闭 Cap，可按需对接外部服务。已有部署请先备份，避免用新装向导升级。
+每次新装都会自动选择 [GitHub 最新稳定版](https://github.com/jia42520/GOSTC-Releases/releases/latest)。下载失败最多重试 3 次，校验通过后才运行对应架构的安装器。只预检可在整行末尾追加 ` -- check`，自定义端口追加 ` -- --port 18080`。已有部署请使用下方升级步骤。
+
+如果系统缺少依赖，安装时需能访问 Debian 软件源。脚本默认使用 `127.0.0.1:8080`。远程部署请保持安装终端开启，在自己的电脑建立 SSH 转发，按提示打开带一次性令牌的完整链接，创建管理员并设置密码。不要把安装链接发给他人。新装默认关闭 Cap，可按需对接外部服务。已有部署请先备份，避免用新装向导升级。
+
+[查看固定入口](go) · [入口 SHA-256](go.sha256) · [预检、改端口、升级与恢复](INSTALL.md)
+
+### 当前发行版的离线包和单文件程序
 
 | 架构 | 安装器 | 离线向导 | 离线 ZIP | 软件包 |
 |---|---|---|---|---|
@@ -36,6 +42,22 @@ Intel 和 AMD 64 位处理器选 x64（amd64），Apple 芯片和其他 64 位 A
 离线安装前请先配置好 `systemd`、`ca-certificates`、`util-linux` 和 `procps`。指定 `--offline` 后，如有缺项，脚本会列出缺项并退出，不会调用 APT。
 
 ## 从旧版升级
+
+**升级前请先进入维护窗口**，暂停业务写入、等待流量补报，确认已保存原版 DEB 和可恢复的异机备份。通过新入口安装或升级成功后，在目标主机执行以下命令。
+
+```bash
+sudo gostc-update
+```
+
+旧版主机首次使用或需要刷新本机升级工具时，以 root 执行以下整行命令。
+
+```bash
+g=$(curl -qfsS --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- upgrade
+```
+
+仅升级本机由 `gostc-6b` 软件包管理的角色。同版本跳过安装和重启，较新版本拒绝降级。升级会先校验下载，再停止原来运行的服务，在 `/var/backups/gostc/` 创建并核验快照，安装后按原状态启动。核对登录、账单、节点连接与流量后再开放业务。详见[升级、快照与故障处理](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md)。
+
+### 手动升级固定版本
 
 已有 Debian 软件包部署请先确认当前版本，并保留已校验的旧包。暂停业务写入，完成节点补报，停止相关服务，将配置、密钥、数据库和业务状态一起备份。确认备份可恢复后，下载并校验上表中与主机架构匹配的单文件安装器，在下载目录执行以下命令。
 

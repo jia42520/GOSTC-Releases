@@ -1,20 +1,46 @@
-# GOSTC 6B 浏览器安装
+# GOSTC 6B · Debian 13 一键部署与升级
 
-适用于全新 Debian 13 主机，支持 amd64 和 arm64，要求 systemd 已运行。此流程使用修订版 6 的安装包。已有面板、节点、客户端或配置时，请按原有升级流程操作。
+支持启用了 systemd 的 Debian 13 amd64 和 arm64。全新主机使用浏览器创建管理员，已有安装请直接阅读第 4 节。新装默认关闭 Cap，不安装验证服务或生成验证密钥。
 
 ## 1. 部署到新服务器
 
 ### 在线一键部署
 
-下载入口在 [GOSTC 公开下载中心](https://github.com/jia42520/GOSTC-Releases)。不需要 GitHub 账号、访问令牌或 GitHub CLI。先运行 `cat /etc/os-release` 确认 Debian 13。在线命令需要 curl 和 CA 证书，缺少时以 root 运行 `apt-get update && apt-get install -y ca-certificates curl`。
+在运行 systemd 的 Debian 13 服务器上以 root 执行。支持 amd64 和 arm64，需要 Bash、curl 与 CA 证书，无需登录 GitHub。普通用户可先执行 `sudo -i` 进入 root 终端。
 
-在 root 终端执行以下整行命令。命令先完整下载脚本，下载失败会退出，执行后清理临时文件。
-
-```sh
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-6/install.sh -o "$f"; echo '30317eea3fd8a4ce2172084fe5dd444cbeacf805594ed23d05102a84f631241a  '"$f" | sha256sum -c -; sh "$f" --online)
+```bash
+g=$(curl -qfsS --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}"
 ```
 
-普通用户可将最后的 `sh "$f" --online` 改为 `sudo sh "$f" --online`。自定义端口可在 `--online` 后加 `--port 18080`。仅预检加 `--check`，该模式会下载、校验安装器并检查运行环境，随后退出，不写入系统配置。预检发现缺少系统包时请补齐依赖，或运行正式安装命令自动补装。脚本按系统架构选择安装器，用脚本固定的 SHA-256 校验后才运行。需要先检查脚本内容时，可以下载 [install.sh](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-6/install.sh)，参照下载中心对应版本的校验值验证文件后执行。
+每次新装都会自动选择 [GitHub 最新稳定版](https://github.com/jia42520/GOSTC-Releases/releases/latest)。下载失败最多重试 3 次，校验通过后才运行对应架构的安装器。只预检可在整行末尾追加 ` -- check`，自定义端口追加 ` -- --port 18080`。已有部署请使用下方升级步骤。
+
+命令会先下载完整入口，下载失败或内容为空时不会调用安装脚本。`g` 是当前终端的临时变量，每条命令均可独立复制。如果缺少 curl，以 root 运行 `apt-get update && apt-get install -y ca-certificates curl`。确认 `/var/tmp` 可写，且允许执行经校验的程序。
+
+**只做预检**时可以用普通用户执行。预检会下载并检查最新安装器和必要依赖，不安装软件、不启停服务、不创建快照。
+
+```bash
+g=$(curl -qfsS --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- check
+```
+
+**需要改端口**时可用以下命令。向导和面板都会使用指定端口，范围为 1024 到 65535。
+
+```bash
+g=$(curl -qfsS --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- --port 18080
+```
+
+线上命令会校验入口内的部署脚本，对比标签与发行附件中的 `SHA256SUMS.txt`，再核对安装器的 SHA-256、版本、架构和内置 DEB。每次只解析一次最新版本，避免发布切换时混用不同版本的清单和程序。校验失败会停止。入口信任 GitHub HTTPS 和发布仓库的维护权限，校验值不能代替独立的发布者签名。
+
+如需先审阅入口，在空的私人目录执行以下命令。先核实下载中心提供的校验值和内容，确认可信再执行最后一步。对版本有审批要求的主机可选择下方固定版本离线包。
+
+```bash
+base=https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main
+curl -qfsS --retry 3 --retry-all-errors "$base/go" -o go &&
+curl -qfsS --retry 3 --retry-all-errors "$base/go.sha256" -o go.sha256 &&
+sha256sum --check go.sha256 && bash go --help
+less go
+```
+
+审阅后以 root 执行 `bash go`。预检用 `bash go check`，已有实例用 `bash go upgrade`。预检缺少依赖时请先补齐。正式在线新装会通过 APT 补装缺少的依赖。
 
 ### 离线安装
 
@@ -55,9 +81,9 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8080:127.0.0.1:8080 deploy@host.
 3. **确认安装**　核对信息，可返回修改。选择「开始安装」后才会建立配置和数据库。完成后向导关闭，systemd 启动面板并启用开机启动。
 4. **登录**　页面确认面板已就绪后，选择「前往登录」。使用刚才的账号密码登录，建议开启二步验证。Cap 默认关闭。若要接入远程节点，请先部署可信 HTTPS 入口并确认站点对外地址可达。
 
-## 中断和检查
+### 中断和检查
 
-- 提交前关闭终端或链接过期，使用同一版本和原端口重跑安装命令。新的链接会替代旧链接。程序保留未完成标记 `/etc/gostc/wizard.pending`，期间禁止直接启动面板。
+- 提交前关闭终端或链接过期，重新运行在线命令，或使用同一版本和原端口重跑离线命令。新的链接会替代旧链接。程序保留未完成标记 `/etc/gostc/wizard.pending`，期间禁止直接启动面板。
 - 已经提交但浏览器没有收到结果时，先看安装终端和服务状态。若仍有未完成标记，使用原命令续装。已有数据目录不会被覆盖。请勿手工删除数据库或未完成标记。
 - 如果配置已保存、标记已清除，但服务未能启动，可用以下命令定位原因。修复端口或配置后，执行 `sudo gostcctl enable panel`。默认登录地址为 `http://127.0.0.1:8080/login`，远程使用时保持 SSH 隧道。
 
@@ -68,3 +94,78 @@ sudo gostcctl logs panel
 ```
 
 配置在 `/etc/gostc/panel.env` 和 `/var/lib/gostc-panel/data/config.yaml`，数据库在 `/var/lib/gostc-panel/data/data.db`。请备份并保护整个配置和数据目录。
+
+## 4. 一键升级已有主机
+
+**升级前请先进入维护窗口**，暂停业务写入、等待流量补报，确认已保存原版 DEB 和可恢复的异机备份。通过新入口安装或升级成功后，在目标主机执行以下命令。
+
+```bash
+sudo gostc-update
+```
+
+旧版主机首次使用或需要刷新本机升级工具时，以 root 执行以下整行命令。
+
+```bash
+g=$(curl -qfsS --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- upgrade
+```
+
+仅升级本机由 `gostc-6b` 软件包管理的角色。同版本跳过安装和重启，较新版本拒绝降级。升级会先校验下载，再停止原来运行的服务，在 `/var/backups/gostc/` 创建并核验快照，安装后按原状态启动。核对登录、账单、节点连接与流量后再开放业务。
+
+### 升级前要确认什么
+
+- 在有管理权限的终端执行 `gostcctl version` 和 `sudo gostcctl doctor`，记下版本和各服务状态。使用 `sudo gostc-update --check` 可单独验证最新安装器。首次使用还没有该命令时，可以用第 1 节的预检命令。预检不会替你排空业务队列。
+- 确认配置使用标准目录，节点计量目录为 `/var/lib/gostc-node/traffic`。检查 `df -h /usr /var/tmp /var/backups`。下载完成后 `/usr` 和 `/var/tmp` 各需保留至少 256 MiB，备份分区需能容纳未压缩快照并额外留出 512 MiB。共享分区要按总空间预留。
+- 自定义计量目录、指向外部数据的链接、自定义 systemd 配置、外置数据或旧式本机 Cap 密钥，请先人工核对并备份。使用外部 Cap 的站点需保留配对的 HTTPS 地址和密钥。遇到恢复暂停标记、服务异常、安装未完成或包锁定时，先查明原因。不要删除队列或强制解除保护。
+- 维护窗口内禁止其他人并行升级、修改配置或重启服务。多机部署按面板、各节点、客户端依次升级。远端设备不会被面板自动替换。已手动停止的服务会保持停止。
+
+### 执行过程和验收
+
+1. 入口从公开仓库的 `releases/latest` 获取 GitHub 指定的稳定版，限定仓库和标签格式。下载过程中单个请求最多尝试 4 次，重试间隔为 1、2、4 秒。临时文件每次重新创建。清单不一致、缺项、重复、文件损坏或版本不符会阻止安装。
+2. 确认有更新后，检查本机配置、服务状态和空间。依次停客户端、节点和面板，在 `/var/backups/gostc/时间-随机串/` 保存 `upgrade.txt`、`state.tar` 与 `SHA256SUMS`。完成比对后才执行单文件安装器的 `install` 操作。整个过程中都不会重跑初始化向导。
+3. 安装后核对 dpkg 状态、程序文件、已有的角色配置及密钥，再按面板、节点、客户端顺序恢复原本运行的角色。运行中的面板还会检查本机登录页和数据库。服务已启动只代表进程通过初步检查，仍需管理员完成实际登录、节点握手、隧道连通性、待补报队列、订单及余额核对。
+4. `/usr/local/sbin/gostc-update` 由新入口单独管理。如果发现已有其他同名文件，保留原文件，并在终端提示继续使用在线升级命令。当前版本已是最新时，首次运行在线升级命令也可以安装此工具。不会设置后台自动升级任务。
+
+```bash
+gostcctl version
+sudo gostcctl doctor
+sudo systemctl is-active gostc-panel
+sudo gostcctl logs panel
+```
+
+最后两行适用于部署并启用面板的主机。节点或客户端主机将角色改为 `node` 或 `client`。不要公开未脱敏的日志。
+
+### 快照的保存和验证
+
+快照目录只允许 root 访问。快照包含 `/etc/gostc`、存在的 `/var/lib/gostc-panel`、`/var/lib/gostc-node` 和 `/var/lib/gostc-client`、程序及配套服务文件。归档为未加密的 tar，包含数据库、业务信息、密钥和流量队列。离机保存前先加密，备份密钥另行保管。外置证书、反向代理、系统覆盖配置及其他主机的队列需另外备份。请单独保留匹配旧版本的 DEB 和整机快照。
+
+在 root 终端将第一行替换成程序打印的实际目录，校验并查看目录记录。切勿直接向运行中的根目录解包。
+
+```bash
+cd /var/backups/gostc/实际快照目录 && sha256sum --check SHA256SUMS && cat upgrade.txt
+```
+
+脚本会保留每次升级的快照。定期核对异机副本和恢复演练结果，再按自己的保留期限清理旧副本。
+
+## 5. 出错时如何恢复
+
+| 现象 | 处理方式 |
+| --- | --- |
+| 连接超时、断开或 5xx | 允许本机访问 raw.githubusercontent.com、github.com 和 GitHub 的发行附件下载域名。先检查时间、DNS、代理和 CA 证书。重试耗尽后可重跑原命令，或在另一台机器校验后使用同版离线包。 |
+| 提示校验失败、标签异常 | 停止操作。检查代理缓存、目标版本和两份清单。不要绕过证书和 SHA-256 检查，也不要运行临时目录里的文件。 |
+| 正在执行其他部署 | 等待当前任务结束。检查安装终端、systemd 和 dpkg 状态，不要强行删除锁。 |
+| 浏览器向导中断 | 重新执行新装命令，会从 `/etc/gostc/wizard.pending` 读取初次选定的版本和端口。原版本已无法下载时使用同一版本的已校验离线包续装。 |
+| 停服或备份失败 | 脚本会尝试恢复原来运行的角色。检查原版服务状态、空间、权限、磁盘和配置，确认登录与计量正常后再安排升级。 |
+| 替换程序或重新启动失败，或主机意外断电 | 暂停业务，保留现场。检查 `/var/backups/gostc/upgrade.pending` 中的原版本、目标版本、快照路径和原活动角色。若中断发生在备份期间，快照可能不完整。脚本不会自动降级或覆盖数据库。 |
+
+出现升级未完成标记时，先记录以下结果，再决定是修复新版本还是隔离恢复旧版本。
+
+```bash
+sudo cat /var/backups/gostc/upgrade.pending
+sudo dpkg --audit
+gostcctl version
+sudo gostcctl doctor
+```
+
+- 如果软件包已正确安装，先修复配置、权限或端口占用，再按原活动角色依次执行 `sudo gostcctl check panel`、`sudo gostcctl start panel`，验证后再启动原有节点和客户端。不要为未启用的角色新建密钥。
+- 如果需要回退，先封存故障时刻的整套数据，在隔离环境恢复旧版整机快照，或使用旧版 DEB 配合相同时点的配置和数据。核对新增交易、续费和流量差额，始终保持只有一套面板可写。不得用旧程序直接连接可能已迁移的新库。
+- **只有完成修复、核账和服务验收后**，才由管理员把 `/var/backups/gostc/upgrade.pending` 移入该次快照的私人目录留档。未确认前该标记会阻止下一次安装或升级。
