@@ -1,6 +1,6 @@
 # GOSTC 6B 浏览器安装
 
-适用于全新 Debian 13 主机，支持 amd64 和 arm64，要求 systemd 已运行。此流程使用修订版 5 的安装包。已有面板、节点、客户端或配置时，请按原有升级流程操作。
+适用于全新 Debian 13 主机，支持 amd64 和 arm64，要求 systemd 已运行。此流程使用修订版 6 的安装包。已有面板、节点、客户端或配置时，请按原有升级流程操作。
 
 ## 1. 部署到新服务器
 
@@ -11,10 +11,10 @@
 在 root 终端执行以下整行命令。命令先完整下载脚本，下载失败会退出，执行后清理临时文件。
 
 ```sh
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/install.sh -o "$f"; sh "$f" --online)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-6/install.sh -o "$f"; echo '30317eea3fd8a4ce2172084fe5dd444cbeacf805594ed23d05102a84f631241a  '"$f" | sha256sum -c -; sh "$f" --online)
 ```
 
-普通用户可将最后的 `sh "$f" --online` 改为 `sudo sh "$f" --online`。自定义端口可在 `--online` 后加 `--port 18080`。仅预检加 `--check`，该模式会下载、校验安装器并检查运行环境，随后退出，不写入系统配置。预检发现缺少系统包时请补齐依赖，或运行正式安装命令自动补装。脚本按系统架构选择安装器，用脚本固定的 SHA-256 校验后才运行。需要先检查脚本内容时，可以下载 [install.sh](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/install.sh)，参照下载中心对应版本的校验值验证文件后执行。
+普通用户可将最后的 `sh "$f" --online` 改为 `sudo sh "$f" --online`。自定义端口可在 `--online` 后加 `--port 18080`。仅预检加 `--check`，该模式会下载、校验安装器并检查运行环境，随后退出，不写入系统配置。预检发现缺少系统包时请补齐依赖，或运行正式安装命令自动补装。脚本按系统架构选择安装器，用脚本固定的 SHA-256 校验后才运行。需要先检查脚本内容时，可以下载 [install.sh](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-6/install.sh)，参照下载中心对应版本的校验值验证文件后执行。
 
 ### 离线安装
 
@@ -31,7 +31,7 @@ sudo sh install.sh --offline
 
 默认使用 `127.0.0.1:8080`。如需更换端口，在第一次启动时使用 `sudo sh install.sh --offline --port 18080`，向导和面板都会使用这个端口。
 
-只有脚本、安装器和校验文件来自同一构建时才可配套使用。离线模式不会从 GitHub 取包。脚本校验程序、检查系统，只在缺少 systemd、ca-certificates、util-linux 或 procps 时通过 APT 补装缺项。此时需要可用的软件源。程序已包含网页和 SQLite，服务器无需 Go、Node.js、Docker、外部数据库或 GitHub 凭据。节点和客户端保持关闭。
+只有脚本、安装器和校验文件来自同一构建时才可配套使用。显式指定 `--offline` 时，脚本不会访问 GitHub 或调用 APT。请预先安装并配置 systemd、ca-certificates、util-linux 和 procps。依赖不齐时，脚本会列出缺项并退出。在线模式可通过 APT 补齐缺项。程序已包含网页和 SQLite，服务器无需 Go、Node.js、Docker、外部数据库或 GitHub 凭据。节点和客户端保持关闭。
 
 ## 2. 打开临时链接
 

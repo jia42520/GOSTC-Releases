@@ -5,15 +5,16 @@ umask 077
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 unset CDPATH
-tag=v2.0.11-6b.20261227-5
-sha_amd64=6bcd82b0df5d1c50eb374279add7db8d7e8f9215477ecd723accf2fe9ba9fd8a
-sha_arm64=dc82f02f529b33786a956f7fb7ceb04dbe2a2ffce75663b86f7dee971e6618b1
+tag=v2.0.11-6b.20261227-6
+sha_amd64=fa4aec8fb384f781798f2d135b8c5e81b939e0526145b8b50a74c6df464915fd
+sha_arm64=6ae81ef845b8e197cbc7d0a5dfe97a5a98c68a28a6ec84436658881e7d9d575d
 base="https://github.com/jia42520/GOSTC-Releases/releases/download/$tag"
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 usage() {
     echo '用法：sudo sh install.sh [--online | --offline] [--port 8080] [--check]'
     echo '默认优先使用脚本目录内的完整离线包，找不到时从 GitHub 公开下载。'
+    echo '--offline 只使用本地安装包，缺少系统依赖时停止，不调用 APT。'
     echo '--check 仅校验程序和系统，不安装软件、启动服务或更改配置。'
 }
 
@@ -108,6 +109,9 @@ main() {
         fi
     done
     if [ -n "$missing" ]; then
+        if [ "$mode" = --offline ]; then
+            fail "离线安装需要先安装或配置以下系统包：$missing。请补齐依赖后重试。"
+        fi
         echo "正在安装缺少的依赖$missing"
         apt-get update
         # All package names come from the fixed list above.
