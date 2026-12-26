@@ -3,7 +3,9 @@ The node version includes modifications to apply bandwidth policy to
 authenticated work connections. GOSTC also adapts the managed client
 lifecycle and ordinary UDP forwarding for datagram integrity and payload
 accounting. The XTCP visitor and proxy include a QUIC datagram probe
-for relay fallback before opening a new stream. The following Apache License applies to upstream components.
+for relay fallback before opening a new stream. TCP and STCP relays
+report accepted bytes after each write, including partial writes.
+The following Apache License applies to upstream components.
 
 Apache License
                            Version 2.0, January 2004
