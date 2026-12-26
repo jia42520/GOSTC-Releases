@@ -1,6 +1,7 @@
 #!/bin/bash
-# GOSTC Debian 13 - https://github.com/jia42520/GOSTC-Releases
+# GOSTC - https://github.com/jia42520/GOSTC-Releases
 (
+set +x
 set -euo pipefail
 umask 077
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
@@ -12,10 +13,14 @@ cd "$work"
 cat >deploy.sh <<'GOSTC_PAYLOAD'
 #!/bin/bash
 # GOSTC Debian 13 online installer and updater. Only official, tag-pinned assets.
+set +x
 set -euo pipefail
 umask 077
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
-unset CDPATH TAR_OPTIONS BASH_ENV ENV
+unset CDPATH TAR_OPTIONS GZIP BASH_ENV ENV GOSTC_LOCAL_KEY
+agent=''
+adding=no
+same=no
 repo=jia42520/GOSTC-Releases
 releases=https://github.com/$repo/releases
 pending=/etc/gostc/wizard.pending
@@ -41,7 +46,13 @@ GOSTC 6B / Debian 13 / amd64、arm64
   bash go [install] [--port 8080]   全新安装或继续本机向导
   bash go check                     校验最新稳定版和系统依赖
   bash go upgrade                   仅升级已有 gostc-6b 软件包
-  sudo gostc-update                 后续升级本机，预检用 --check
+  bash go node|client [install|upgrade|check] [选项]
+  sudo gostc-update [node|client]     只升级，预检用 --check
+  --addr 主机:端口 --key-file /root/private.key  服务新装，默认 TLS
+  --no-tls                           明文，仅用于隔离测试
+  --code 节点编号 | --deb             选择面板下发的 Linux 节点或 Debian 服务
+  --dir /完整路径                     普通用户独立客户端，默认 ~/GOSTC-Client
+  省略操作自动识别新装或升级。密钥请按提示输入，请勿放进命令。
 升级前请安排维护窗口、停止业务写入、等候流量补报并确认异机备份。
 HELP
 }
@@ -88,8 +99,8 @@ version_from_tag() {
     target="${BASH_REMATCH[1]}+6b.${BASH_REMATCH[2]}-${BASH_REMATCH[3]}"
 }
 
-get_installer() {
-    local base="$releases/download/$tag" expected
+get_asset() {
+    local base="$releases/download/$tag"
     note "正在核对 $tag 的两份清单，目标架构 $arch"
     fetch "https://raw.githubusercontent.com/$repo/$tag/SHA256SUMS.txt" pins 1048576 60
     fetch "$base/SHA256SUMS.txt" SHA256SUMS.txt 1048576 60
@@ -103,12 +114,24 @@ get_installer() {
     ' pins) || fail '校验清单格式错误、存在重复项或缺少当前架构'
     note "下载 $app"
     fetch "$base/$app" "$app" 268435456 900
-    printf '%s  %s\n' "$expected" "$app" | sha256sum --check --status - ||
-        fail '安装器 SHA-256 校验失败，未执行'
+    printf '%s  %s\n' "$expected" "$app" | check_hash ||
+        fail '安装器或发行包 SHA-256 校验失败，未执行'
+    note "$app SHA-256 已验证 $expected"
+}
+
+check_hash() {
+    if command -v sha256sum >/dev/null; then
+        sha256sum --check --status -
+    else
+        shasum -a 256 -c -s -
+    fi
+}
+
+get_installer() {
+    get_asset
     chmod 700 "$app"
     [[ "$(./"$app" version)" == "GOSTC 6B / $target / $arch" ]] ||
         fail '安装器报告的版本或架构与发行标签不符'
-    note "安装器 SHA-256 已验证 $expected"
     if [[ "$mode" == install ]]; then
         local pkg
         local -a missing=()
@@ -135,6 +158,12 @@ package_state() {
     fi
 }
 
+latest_release() {
+    fetch "$releases/latest" latest 1048576 45
+    version_from_tag
+    note "GitHub 最新稳定版 $tag"
+}
+
 choose_release() {
     local state version addr dir
     state=$(package_state)
@@ -147,6 +176,10 @@ choose_release() {
     if [[ "$mode" != check ]]; then
         if exists "$backups/upgrade.pending"; then
             fail "上次升级尚未确认完成，请检查 $backups/upgrade.pending 和 gostcctl doctor"
+        fi
+        if [[ -n "$agent" ]]; then
+            if exists "$pending"; then fail '请先完成面板向导，未修改任何角色'; fi
+            prepare_service
         fi
         if exists "$pending"; then
             [[ "$mode" == install && -f "$pending" && ! -L "$pending" && ! -L /etc/gostc ]] ||
@@ -172,9 +205,7 @@ choose_release() {
             [[ -n "$old" ]] || fail '未找到已安装的 gostc-6b，不能升级。全新部署请使用 install'
         fi
     fi
-    fetch "$releases/latest" latest 1048576 45
-    version_from_tag
-    note "GitHub 最新稳定版 $tag"
+    latest_release
     if [[ -n "$old" && "$mode" == check ]]; then
         if dpkg --compare-versions "$old" gt "$target"; then
             note '本机版本高于稳定版，升级命令会拒绝降级'
@@ -187,6 +218,11 @@ choose_release() {
     if [[ -n "$old" && "$mode" == upgrade ]]; then
         if dpkg --compare-versions "$old" gt "$target"; then fail '本机版本更高，拒绝降级'; fi
         if dpkg --compare-versions "$old" eq "$target"; then
+            if [[ "$adding" == yes ]]; then
+                same=yes
+                note "软件包已是最新，仅配置 $agent，不重启其他服务"
+                return
+            fi
             note '已是最新稳定版，无需下载程序、备份或重启服务'
             save_command
             exit 0
@@ -384,6 +420,7 @@ cleanup() {
     trap - EXIT
     trap '' INT TERM HUP
     set +e
+    if [[ -n "$agent" ]]; then cleanup_agent; fi
     if [[ "$phase" == stopping ]]; then
         note '升级在替换程序前中断，正在恢复原服务'
         rm -f -- "$snapshot/state.tar.part"
@@ -407,14 +444,530 @@ cleanup() {
     exit "$rc"
 }
 
+# shellcheck shell=bash
+# Debian package roles. Only the online entry points call these functions.
+parse_agent() {
+    layout=auto
+    address=''
+    key_source=''
+    tls=true
+    selected=''
+    client_dir=''
+    service_stage=''
+    op_lock=''
+    managed_tmp=''
+    portable_tmp=''
+    while (( $# )); do
+        case "$1" in
+            --addr) [[ -z "$address" && -n "${2:-}" ]] || fail '请提供一次 --addr 主机:端口'
+                address=$2; shift ;;
+            --no-tls) [[ "$tls" == true ]] || fail '选项重复'
+                tls=false ;;
+            --key-file) [[ -z "$key_source" && "${2:-}" == /* ]] || fail '请指定一次密钥文件的绝对路径'
+                key_source=$2; shift ;;
+            --deb) [[ "$layout" == auto ]] || fail '部署方式冲突'
+                layout=deb ;;
+            --dir) [[ "$layout" == auto && "$agent" == client && "${2:-}" == /* ]] || fail '请指定独立客户端的绝对路径'
+                layout=portable; client_dir=$2; shift ;;
+            --code) [[ "$layout" == auto && "$agent" == node && "${2:-}" =~ ^[a-zA-Z0-9_-]{1,100}$ ]] || fail '请核对节点编号'
+                layout=managed; selected=$2; shift ;;
+            *) fail '参数错误，请用 --help 查看选项。不要把密钥写入命令行' ;;
+        esac
+        shift
+    done
+    os=$(uname -s)
+    case "$os" in Linux|Darwin) ;; *) fail '不支持此操作系统' ;; esac
+    if [[ "$agent" == client && "$layout" == auto ]]; then
+        if [[ "$os" == Darwin || "$(id -u)" != 0 ]]; then layout=portable; fi
+    fi
+    if [[ "$layout" == portable ]]; then
+        [[ "$(id -u)" != 0 ]] || fail '请用普通用户安装独立客户端，勿使用 sudo'
+        client_dir=${client_dir:-"${HOME:?}/GOSTC-Client"}
+    else
+        [[ "$os" == Linux ]] || fail '节点和系统服务需要 Linux'
+        if [[ "$mode" != check && "$(id -u)" != 0 ]]; then fail '请以 root 安装或升级系统服务'; fi
+        if [[ "$agent" == node && "$layout" == auto ]]; then detect_managed_node; fi
+        if [[ "$layout" == auto ]]; then layout=deb; fi
+    fi
+    if [[ -n "$address$key_source" || "$tls" == false ]]; then
+        [[ "$layout" == deb && ( "$mode" == auto || "$mode" == install ) ]] ||
+            fail '地址、TLS 和密钥选项仅用于首次安装 Debian 服务'
+    fi
+    if [[ "$layout" != deb ]]; then
+        case "$(uname -m)" in
+            amd64|x86_64) arch=amd64 ;;
+            aarch64|arm64) arch=arm64 ;;
+            *) fail '仅支持 64 位 Intel、AMD 或 ARM 主机' ;;
+        esac
+    fi
+}
+
+valid_address() {
+    local host=${1%:*} number=${1##*:}
+    [[ "$1" == *:* && "$number" =~ ^[1-9][0-9]{0,4}$ && "$number" -le 65535 &&
+        -n "$host" && ${#host} -le 253 ]] || return 1
+    if [[ "$host" =~ ^\[([a-fA-F0-9:]+)\]$ ]]; then
+        # Numeric IPv6 only. Do not perform DNS lookups here.
+        awk -v ip="${BASH_REMATCH[1]}" 'BEGIN {
+            if (ip ~ /:::|^:[^:]|[^:]:$/) exit 1
+            compressed = gsub(/::/,":",ip)
+            n = split(ip,parts,":")
+            for (i=1;i<=n;i++) {
+                if (length(parts[i])>4) exit 1
+                if (length(parts[i])) fields++
+            }
+            exit !((compressed==1 && fields<8) || (!compressed && fields==8))
+        }'
+    elif [[ "$host" =~ ^[0-9.]+$ ]]; then
+        awk -v ip="$host" 'BEGIN {
+            if (split(ip,p,"[.]")!=4) exit 1
+            for(i=1;i<=4;i++) if(!length(p[i]) || p[i]~/^0[0-9]/ || p[i]+0>255) exit 1
+        }'
+    else
+        [[ "$host" =~ ^[A-Za-z0-9.-]+$ ]] &&
+        awk -v host="$host" 'BEGIN {
+            n=split(host,p,"[.]")
+            for(i=1;i<=n;i++) if(!length(p[i]) || length(p[i])>63 || p[i]~/^-|-$/) exit 1
+        }'
+    fi
+}
+
+private_key() {
+    if ! [[ -f "$1" && ! -L "$1" && "$(stat -c '%u:%a:%h' -- "$1")" =~ ^0:(400|600):1$ &&
+        "$(stat -c %s -- "$1")" -le 4097 ]] ||
+        ! awk 'NR!=1 || !length || length>4096 || /[[:space:][:cntrl:]]/{exit 1} END {if (NR!=1) exit 1}' "$1"; then
+        fail '密钥必须是 root 独占的 400/600 普通文件，单行、非空且没有空白字符'
+    fi
+}
+
+safe_env() {
+    [[ -d /etc/gostc && ! -L /etc/gostc && "$(stat -c %u:%a /etc/gostc)" == 0:700 &&
+       -f "$env_file" && ! -L "$env_file" && "$(stat -c %u:%a:%h "$env_file")" =~ ^0:(400|600):1$ ]] ||
+        fail '服务配置文件缺失或权限异常，未覆盖'
+}
+
+unused_service() {
+    local state
+    safe_env
+    if exists "$agent_key"; then fail '已存在密钥，不会覆盖'; fi
+    state=$(systemctl show --value -p ActiveState "$agent_unit")
+    [[ "$state" == inactive && "$(systemctl show --value -p UnitFileState "$agent_unit")" == disabled ]] ||
+        fail "请先检查 $agent_unit 的启用状态，未修改"
+    # A modified address without a key may indicate a lost credential.
+    awk '
+        /^[[:space:]]*GOSTC_CLIENT_ADDR[[:space:]]*=/ {a++; if ($0!="GOSTC_CLIENT_ADDR=") exit 1}
+        /^[[:space:]]*GOSTC_CLIENT_TLS[[:space:]]*=/ {t++; if ($0!="GOSTC_CLIENT_TLS=true") exit 1}
+        END {if (a!=1 || t!=1) exit 1}
+    ' "$env_file" || fail '发现已有连接配置但密钥缺失，请先核对原配置和密钥。未自动覆盖'
+}
+
+prepare_service() {
+    env_file=/etc/gostc/$agent.env
+    agent_key=/etc/gostc/$agent.key
+    agent_unit=gostc-$agent.service
+    if [[ -n "$old" ]]; then
+        safe_env
+        if exists "$agent_key"; then
+            [[ "$mode" != install && -z "$address$key_source" && "$tls" == true ]] ||
+                fail '角色已经配置，不会重新录入地址或密钥。升级时请去掉新装参数'
+            private_key "$agent_key"
+            /usr/bin/gostcctl check "$agent"
+            mode=upgrade
+            note "将沿用 $env_file 和 $agent_key。同机服务共享 Debian 软件包"
+            return
+        fi
+        unused_service
+    fi
+    [[ "$mode" != upgrade ]] || fail "未配置 $agent，upgrade 不会新建服务"
+    adding=yes
+    if [[ -n "$old" ]]; then
+        mode=upgrade
+        note "本机已有共享软件包。如有更新，将先备份并升级原有角色，再添加 $agent"
+    else
+        mode=install
+    fi
+}
+
+collect_settings() {
+    local value
+    if [[ -z "$address" ]]; then
+        [[ -t 0 ]] || fail '新装需要终端，或指定 --addr 和 --key-file'
+        IFS= read -r -p '面板主机和端口（例如 panel.example.test:443）> ' address || fail '未提供地址'
+    fi
+    valid_address "$address" || fail '请输入有效的 主机:端口 或 [IPv6]:端口，不能包含路径、协议或密码'
+    note "初始化 $agent，连接 $address，TLS=$tls"
+    if [[ "$tls" == false ]]; then note '明文连接仅用于隔离测试，公网请使用可信 TLS'; fi
+    if [[ -n "$key_source" ]]; then
+        private_key "$key_source"
+        cat -- "$key_source" >private.key
+    else
+        [[ -t 0 ]] || fail '非交互模式须使用 --key-file /绝对路径'
+        IFS= read -r -s -p "请核实地址后输入 $agent 密钥（不回显）> " value || fail '未读取到密钥'
+        printf '\n' >&2
+        printf '%s\n' "$value" >private.key
+        unset value
+    fi
+    private_key private.key
+}
+
+stable_service() {
+    local pid
+    pid=$(systemctl show --value -p MainPID "$1")
+    sleep 2
+    [[ "$pid" =~ ^[1-9][0-9]*$ && "$pid" == "$(systemctl show --value -p MainPID "$1")" ]] &&
+        systemctl is-active --quiet "$1"
+}
+
+provision_service() {
+    [[ "$(package_state)" == "installed $target $arch install ok" ]] || fail '请先检查 Debian 软件包状态'
+    unused_service
+    service_stage=$(mktemp -d /etc/gostc/.setup.XXXXXXXX)
+    cp -p "$env_file" "$service_stage/original"
+    awk -v addr="$address" -v tls="$tls" '
+        /^GOSTC_CLIENT_ADDR=/ {$0="GOSTC_CLIENT_ADDR="addr}
+        /^GOSTC_CLIENT_TLS=/ {$0="GOSTC_CLIENT_TLS="tls}
+        {print}
+    ' "$service_stage/original" > "$service_stage/updated"
+    cmp -s "$env_file" "$service_stage/original" || fail '配置在安装期间已更改'
+    /usr/bin/gostcctl init "$agent" --file "$tmp/private.key"
+    mv -fT "$service_stage/updated" "$env_file"
+    /usr/bin/gostcctl check "$agent"
+    if ! /usr/bin/gostcctl enable "$agent" || ! stable_service "$agent_unit"; then
+        systemctl disable --now "$agent_unit" || note '请检查服务状态'
+        fail "启动未通过，已保留地址与密钥。排查后运行 sudo gostcctl enable $agent"
+    fi
+    note "$agent 服务已启动并设为开机自启。请在面板核对在线状态并测试隧道"
+}
+
+cleanup_agent() {
+    if [[ -n "$service_stage" ]]; then rm -rf -- "$service_stage"; fi
+    if [[ -n "$managed_tmp" ]]; then cleanup_managed; fi
+    if [[ -n "$portable_tmp" ]]; then cleanup_portable; fi
+    if [[ -n "$op_lock" ]]; then rmdir -- "$op_lock" || note "请检查锁目录 $op_lock"; fi
+}
+
+# shellcheck shell=bash
+# Preserve the per-code systemd units created by the panel (command or SSH).
+detect_managed_node() {
+    local item code
+    for item in /etc/systemd/system/gostc-node-*.service /opt/gostc-node-*; do
+        exists "$item" || continue
+        code=${item##*/gostc-node-}
+        if [[ "$item" == /etc/* ]]; then code=${code%.service}; fi
+        [[ "$code" =~ ^[a-zA-Z0-9_-]{1,100}$ ]] || fail '节点目录不明确，请检查 /opt 与 systemd 配置'
+        if [[ -n "$selected" && "$selected" != "$code" ]] || exists /etc/gostc/node.key; then
+            fail '检测到多个节点，请用 --code 编号 或 --deb 指定目标'
+        fi
+        selected=$code
+        layout=managed
+    done
+}
+
+# Portable and per-code installs have no dpkg database. Validate a marker
+# written by this installer before comparing the five numeric tag fields.
+check_previous_tag() {
+    local prior
+    if ! exists "$1"; then return; fi
+    [[ -f "$1" && ! -L "$1" ]] || fail '本地版本记录异常'
+    prior=$(cat "$1")
+    [[ "$prior" =~ ^v[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}-6b\.[0-9]{8}-[1-9][0-9]{0,8}$ ]] ||
+        fail '本地版本记录无效，未覆盖'
+    awk -v prev="$prior" -v latest="$tag" 'BEGIN {
+        split(substr(prev,2),a,/[.-]/); split(substr(latest,2),b,/[.-]/)
+        for(i=1;i<=6;i++) if(a[i]+0!=b[i]+0) exit (a[i]+0>b[i]+0)
+    }' || fail '本机版本更高，拒绝降级'
+}
+
+managed_node() {
+    local state check_file overrides home_fix=no
+    [[ "$mode" != install ]] || fail '面板下发的节点已存在，请使用 upgrade'
+    [[ -d /run/systemd/system && "$(id -u)" == 0 ]] || fail '请在 Linux systemd 主机使用 root 核对已有节点'
+    node_name="gostc-node-$selected"
+    node_dir="/opt/$node_name"
+    node_unit="/etc/systemd/system/$node_name.service"
+    node_mark="$node_dir/.gostc-release"
+    managed_override="$node_unit.d/90-gostc-home.conf"
+    override_added=no
+    overrides=$(systemctl show --value -p DropInPaths "$node_name")
+    if [[ -n "$overrides" ]]; then
+        if [[ "$overrides" != "$managed_override" || ! -f "$managed_override" || -L "$managed_override" || -L "$node_unit.d" ]] ||
+            ! cmp -s "$managed_override" <(printf '[Service]\nEnvironment=HOME=/root\n'); then
+            fail '检测到自定义 systemd 覆盖项，请先核对原服务及队列，未改动'
+        fi
+    fi
+    if [[ "$mode" != check ]]; then
+        exec 9>/run/gostc-online.lock
+        flock -n 9 || fail '已有部署任务正在进行'
+        exec 8>"/run/$node_name.lock"
+        flock -n 8 || fail '此节点正在由面板安装'
+    fi
+    [[ -d "$node_dir" && ! -L "$node_dir" && "$(stat -c %u:%a "$node_dir")" == 0:700 ]] ||
+        fail '找不到受管节点目录，或原目录权限异常'
+    for check_file in "$node_unit" "$node_dir/gostc"; do
+        [[ -f "$check_file" && ! -L "$check_file" &&
+            "$(stat -c %u:%a:%h "$check_file")" =~ ^0:[0-7][0145][0145]:1$ ]] ||
+            fail '原节点单元或程序文件异常，未替换'
+    done
+    private_key "$node_dir/node.key"
+    if ! grep -Fxq "# Managed by GOSTC: $node_name" "$node_unit" ||
+        ! grep -Fxq "WorkingDirectory=$node_dir" "$node_unit" ||
+        ! grep -F "ExecStart=$node_dir/gostc -s " "$node_unit" | grep -Fq " -key-file $node_dir/node.key " ||
+        ! [[ "$(systemctl show --value -p FragmentPath "$node_name")" == "$node_unit" &&
+           -z "$(systemctl show --value -p User "$node_name")" ]]; then
+        fail '该节点不是面板的标准单元或存在服务覆盖项，请先核对部署方式'
+    fi
+    sha256sum "$node_dir/node.key" "$node_unit" >identity.sha256
+    latest_release
+    check_previous_tag "$node_mark"
+    app="gostc-linux-$arch.gz"
+    get_asset
+    gzip -dc -- "$app" >agent
+    chmod 700 agent
+    ./agent -version >/dev/null || fail '节点程序无法在本机运行'
+    if [[ "$mode" == check ]]; then note "节点 $selected 预检通过，未停服"; return; fi
+    state=$(systemctl show --value -p ActiveState "$node_name")
+    # Old system units without User= may have no HOME. Retain XDG and any
+    # explicit queue location; never move pending reports to a different path.
+    if [[ "$state" != active && -z "$overrides" ]] &&
+       ! grep -Eq '^(Environment(File)?=.*(HOME|GOSTC_TRAFFIC_DIR)|EnvironmentFile=|PassEnvironment=)' "$node_unit"; then
+        home_fix=yes
+        if [[ "$state" == activating && "$(systemctl show --value -p SubState "$node_name")" == auto-restart ]] &&
+           journalctl --no-pager -u "$node_name" -b -n 12 -o cat | grep -F '无法初始化本地流量队列' >/dev/null; then
+            note '检测到旧节点因流量队列目录未设置而循环重启'
+        elif [[ "$state" != inactive ]]; then
+            fail '服务状态异常，请先检查该节点'
+        fi
+        if exists "$node_unit.d"; then
+            [[ -d "$node_unit.d" && ! -L "$node_unit.d" && "$(stat -c %u:%a "$node_unit.d")" =~ ^0:7[05][05]$ ]] ||
+                fail '节点单元目录权限异常'
+        fi
+        if exists "$managed_override"; then fail '已存在同名 systemd 配置，请先检查'; fi
+    elif [[ "$state" != active && "$state" != inactive ]]; then
+        fail '服务状态异常，请先检查该节点'
+    fi
+    if [[ "$home_fix" == no ]] && cmp -s agent "$node_dir/gostc"; then
+        note "节点 $selected 已是相同程序，无需重启"
+        return
+    fi
+    if ! exists "$backups"; then install -d -m 700 "$backups"; fi
+    [[ ! -L "$backups" && -d "$backups" && "$(stat -c %u:%a "$backups")" == 0:700 ]] ||
+        fail '备份目录须归 root 所有且权限为 700'
+    snapshot=$(mktemp -d "$backups/$node_name-XXXXXXXX")
+    cp -p "$node_dir/gostc" "$node_dir/node.key" "$node_unit" "$snapshot/"
+    if exists "$node_mark"; then cp -p "$node_mark" "$snapshot/release"; fi
+    printf '%s\n' "$state" >"$snapshot/state"
+    (cd "$snapshot"; sha256sum gostc node.key "$node_name.service" state >SHA256SUMS; sha256sum -c --status SHA256SUMS)
+    note "仅更新 $node_name，程序、密钥和单元备份位于 $snapshot"
+    managed_phase=prepare
+    managed_active=$state
+    managed_tmp=$(mktemp -d "$node_dir/.update.XXXXXXXX")
+    install -m 700 agent "$managed_tmp/new"
+    cmp -s agent "$managed_tmp/new"
+    ln "$node_dir/gostc" "$managed_tmp/old"
+    printf '%s\n' "$tag" >"$managed_tmp/release"
+    sha256sum -c --status identity.sha256 || fail '下载期间密钥或单元发生了改变'
+    [[ "$state" == "$(systemctl show --value -p ActiveState "$node_name")" ]] || fail '节点状态已变化'
+    managed_phase=stopping
+    if [[ "$state" != inactive ]]; then systemctl stop "$node_name"; fi
+    [[ "$(systemctl show --value -p ActiveState "$node_name")" == inactive ]] || fail '节点停止失败'
+    managed_phase=switching
+    if [[ "$home_fix" == yes ]]; then
+        if ! exists "$node_unit.d"; then install -d -m 755 "$node_unit.d"; fi
+        printf '[Service]\nEnvironment=HOME=/root\n' >"$managed_tmp/home.conf"
+        install -m 644 "$managed_tmp/home.conf" "$managed_override"
+        override_added=yes
+        systemctl daemon-reload
+        note "已通过 $managed_override 补齐旧服务的 HOME，保留原单元与队列"
+    fi
+    mv -fT "$managed_tmp/new" "$node_dir/gostc"
+    if [[ "$state" != inactive ]]; then
+        systemctl start "$node_name"
+        stable_service "$node_name" || fail '新进程未通过启动检查'
+    fi
+    sha256sum -c --status identity.sha256 || fail '节点身份文件发生变化，请核对备份'
+    mv -fT "$managed_tmp/release" "$node_mark"
+    managed_phase=complete
+    note "已升级 $node_name，当前 $(systemctl show --value -p ActiveState "$node_name")。请在面板核对连接和流量补报"
+}
+
+cleanup_managed() {
+    local failed=no
+    if [[ "$managed_phase" == switching ]]; then
+        if [[ "$managed_active" != inactive ]]; then systemctl stop "$node_name" || failed=yes; fi
+        if [[ "$override_added" == yes ]]; then
+            rm -f -- "$managed_override" && systemctl daemon-reload || failed=yes
+        fi
+        if [[ ! "$managed_tmp/old" -ef "$node_dir/gostc" ]]; then
+            mv -fT "$managed_tmp/old" "$node_dir/gostc" || failed=yes
+        fi
+        if [[ ! -e "$managed_tmp/release" ]]; then
+            if [[ -f "$snapshot/release" ]]; then
+                cp -p "$snapshot/release" "$node_mark" || failed=yes
+            else
+                rm -f -- "$node_mark" || failed=yes
+            fi
+        fi
+    fi
+    if [[ "$managed_phase" == switching || "$managed_phase" == stopping ]]; then
+        if [[ "$managed_active" != inactive && "$failed" == no ]]; then
+            systemctl start "$node_name" && stable_service "$node_name" || failed=yes
+        fi
+        if [[ "$failed" == yes ]]; then note "恢复未完成，请检查 $snapshot 与 $managed_tmp"; return; fi
+        note '已恢复节点原程序和运行状态'
+    fi
+    rm -rf -- "$managed_tmp"
+}
+
+# shellcheck shell=bash
+# Non-root Linux/macOS desktop installs. Do not replace the agent directory:
+# it can contain local configuration, certificates or application state.
+private_dir() {
+    local perm
+    [[ -d "$1" && -O "$1" && ! -L "$1" ]] || fail '请选择属于当前用户的真实目录'
+    if [[ "$os" == Darwin ]]; then perm=$(stat -f '%Lp' "$1"); else perm=$(stat -c '%a' "$1"); fi
+    (( (8#$perm & 022) == 0 )) || fail '请先收紧目录权限，不能允许组或其他用户写入'
+}
+
+inspect_portable() {
+    local f
+    if ! exists "$client_dir"; then
+        [[ "$mode" != upgrade ]] || fail '未发现独立客户端，upgrade 不会新建目录。旧版可用 --dir 指定解压目录'
+        return
+    fi
+    [[ "$mode" != install ]] || fail '目标目录已存在，未覆盖'
+    private_dir "$client_dir"
+    private_dir "$client_dir/agent"
+    if exists "$client_dir/settings"; then
+        private_dir "$client_dir/settings"
+        for f in panel.txt client.key; do
+            if exists "$client_dir/settings/$f"; then
+                [[ -f "$client_dir/settings/$f" && ! -L "$client_dir/settings/$f" ]] || fail '原连接配置路径异常'
+            fi
+        done
+    fi
+    for f in "${client_files[@]}"; do
+        [[ -f "$client_dir/$f" && -O "$client_dir/$f" && ! -L "$client_dir/$f" ]] ||
+            fail '目标并非完整的独立客户端，未覆盖。请指定原客户端包的解压目录'
+    done
+    check_previous_tag "$client_dir/.gostc-release"
+}
+
+unpack_client() {
+    local name=$1 f
+    # Read each literal member into an installer-owned path. Never let tar
+    # create links, traverse directories or overwrite user files.
+    mkdir -p new/agent
+    printf '%s\n' "${client_files[@]}" | sort >expected.names
+    tar -tzf "$app" | awk -v root="$name/" 'index($0,root)!=1 {exit 1} {print substr($0,length(root)+1)}' |
+        sort >actual.names
+    cmp -s expected.names actual.names || fail '压缩包存在额外、重复或缺少的文件'
+    tar -tvzf "$app" | awk 'substr($1,1,1)!="-" {exit 1}' || fail '客户端包含非普通文件'
+    for f in "${client_files[@]}"; do
+        tar -xOzf "$app" "$name/$f" >"new/$f"
+        [[ -s "new/$f" ]] || fail '压缩包内容不完整'
+    done
+    awk 'NF!=2 || length($1)!=64 || $1!~/^[0-9a-f]+$/ {exit 1} {print $2}' new/SHA256SUMS.txt | sort >inner.names
+    grep -vxF 'SHA256SUMS.txt' expected.names >wanted.names
+    if ! cmp -s inner.names wanted.names || ! (cd new && check_hash <SHA256SUMS.txt); then
+        fail '客户端内部 SHA-256 清单校验失败'
+    fi
+    chmod 700 new/agent/gostc new/connect.sh
+    if [[ "$os" == Darwin ]]; then chmod 700 new/connect.command; fi
+    new/agent/gostc -version >/dev/null || fail '程序无法在当前系统运行'
+    printf '%s\n' "$tag" >new/.gostc-release
+}
+
+portable_client() {
+    local parent name f different=no
+    if [[ "$os" == Darwin ]]; then
+        platform=darwin
+        if [[ "$(sysctl -in hw.optional.arm64 2>/dev/null || :)" == 1 ]]; then arch=arm64; fi
+    else
+        platform=linux
+    fi
+    client_dir=${client_dir%/}
+    [[ "$client_dir" == /* && "$client_dir" != / && ! "$client_dir" =~ [[:cntrl:]] &&
+        "/${client_dir#/}/" != */../* && "/${client_dir#/}/" != */./* ]] || fail '请选择完整的客户端目录路径'
+    client_files=(agent/gostc connect.sh FRP-NOTICES.txt START.txt SHA256SUMS.txt)
+    if [[ "$os" == Darwin ]]; then client_files+=(connect.command); fi
+    name="gostc-client-6b-$platform-$arch"
+    app="$name.tar.gz"
+    if [[ "$mode" != check ]]; then
+        parent=${client_dir%/*}
+        private_dir "$parent"
+        mkdir "$client_dir.install-lock" || fail '目标目录正在更新或存在上一次中断的锁，请先检查'
+        op_lock="$client_dir.install-lock"
+    fi
+    latest_release
+    if [[ "$mode" != check ]]; then inspect_portable; fi
+    get_asset
+    unpack_client "$name"
+    if [[ "$mode" == check ]]; then note '独立客户端预检通过，未安装'; return; fi
+    inspect_portable
+    portable_phase=prepare
+    portable_tmp=$(mktemp -d "$parent/.gostc-client.XXXXXXXX")
+    cp -pR new "$portable_tmp/new"
+    (cd "$portable_tmp/new"; check_hash <SHA256SUMS.txt)
+    if ! exists "$client_dir"; then
+        mv "$portable_tmp/new" "$client_dir"
+    else
+        for f in "${client_files[@]}"; do
+            if ! cmp -s "new/$f" "$client_dir/$f"; then different=yes; fi
+        done
+        if [[ "$different" == no ]]; then
+            note '独立客户端已是相同程序，保留原文件'
+            note "启动命令  \"$client_dir/connect.sh\""
+            return
+        fi
+        portable_backup=$(mktemp -d "$client_dir/.backup.XXXXXXXX")
+        mkdir "$portable_backup/agent"
+        client_files+=(.gostc-release)
+        for f in "${client_files[@]}"; do
+            if exists "$client_dir/$f"; then cp -p "$client_dir/$f" "$portable_backup/$f"; fi
+        done
+        portable_phase=switching
+        for f in "${client_files[@]}"; do
+            mv -f "$portable_tmp/new/$f" "$client_dir/$f"
+        done
+        (cd "$client_dir"; check_hash <"$tmp/new/SHA256SUMS.txt")
+        portable_phase=complete
+        note "已备份旧程序 $portable_backup。settings、证书与自定义配置保持原位"
+    fi
+    note "独立客户端 $tag 已就绪。请先退出旧进程，再运行 \"$client_dir/connect.sh\""
+}
+
+cleanup_portable() {
+    local f failed=no
+    if [[ "$portable_phase" == switching ]]; then
+        for f in "${client_files[@]}"; do
+            if [[ -f "$portable_backup/$f" ]]; then
+                mv -f "$portable_backup/$f" "$client_dir/$f" || failed=yes
+            elif [[ "$f" == .gostc-release ]]; then
+                rm -f -- "$client_dir/$f" || failed=yes
+            fi
+        done
+        if [[ "$failed" == yes ]]; then note "恢复未完成，请检查 $portable_backup"; else note '已恢复原客户端'; fi
+    fi
+    rm -rf -- "$portable_tmp"
+}
+
+
 main() {
     mode=install
+    case "${1:-}" in
+        node|client) agent=$1; mode=auto; shift ;;
+    esac
     if [[ "${0##*/}" == gostc-update ]]; then mode=upgrade; fi
     case "${1:-}" in
         -h|--help|help) usage; return ;;
         install|upgrade|check) mode=$1; shift ;;
         --check) mode=check; shift ;;
     esac
+    if [[ -n "$agent" ]]; then
+        declare -F parse_agent >/dev/null || fail '请使用正式入口 go、node 或 client'
+        parse_agent "$@"
+        shift "$#"
+    fi
     if [[ "$mode" == install && $# == 2 && "$1" == --port ]]; then
         port=$2
         if [[ ! "$port" =~ ^[1-9][0-9]{3,4}$ ]] || (( port < 1024 || port > 65535 )); then
@@ -423,12 +976,26 @@ main() {
         shift 2
     fi
     if (( $# )); then usage >&2; fail '参数错误。仅新装或续装时可指定端口'; fi
+    command -v curl >/dev/null || fail '请先安装 curl 和 ca-certificates'
+    self=$(cd "$(dirname -- "$0")" && printf '%s/%s' "$PWD" "${0##*/}")
+    [[ -f "$self" ]] || fail '请通过正式入口或保存后的脚本运行'
+    trap cleanup EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    tmp=$(mktemp -d /var/tmp/gostc-online.XXXXXXXX)
+    cd "$tmp"
+    if [[ -n "$agent" ]]; then
+        case "$layout" in
+            portable) portable_client; return ;;
+            managed) managed_node; return ;;
+        esac
+    fi
     if [[ ! -f /etc/os-release ]] || ! grep -Eq '^ID="?debian"?$' /etc/os-release ||
        ! grep -Eq '^VERSION_ID="?13"?$' /etc/os-release; then
         fail '仅支持 Debian 13'
     fi
     [[ -d /run/systemd/system ]] || fail '需要运行 systemd 的 Debian 13 主机'
-    command -v curl >/dev/null || fail '请先安装 curl 和 ca-certificates'
     arch=$(dpkg --print-architecture)
     case "$arch" in amd64|arm64) ;; *) fail "暂不支持 $arch 架构" ;; esac
     app="gostc-debian13-$arch"
@@ -437,27 +1004,31 @@ main() {
         exec 9>/run/gostc-online.lock
         flock -n 9 || fail '另一个部署任务正在进行，请稍后重试'
     fi
-    self=$(readlink -f -- "$0")
-    [[ -f "$self" ]] || fail '请通过正式入口或保存后的脚本运行'
-    trap cleanup EXIT
-    trap 'exit 129' HUP
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
-    tmp=$(mktemp -d /var/tmp/gostc-online.XXXXXXXX)
-    cd "$tmp"
     choose_release
-    get_installer
+    if [[ "$adding" == yes ]]; then collect_settings; fi
+    if [[ "$same" == no ]]; then get_installer; fi
     case "$mode" in
         check) note '预检完成，未安装软件、备份或重启服务'; return ;;
-        upgrade) upgrade_host ;;
+        upgrade) if [[ "$same" == no ]]; then upgrade_host; fi ;;
         install)
-            "./$app" wizard --port "${port:-8080}" </dev/null ;;
+            if [[ -n "$agent" ]]; then
+                [[ -z "$(package_state)" ]] || fail '软件包状态在下载期间发生变化'
+                "./$app" install </dev/null
+            else
+                "./$app" wizard --port "${port:-8080}" </dev/null
+            fi ;;
     esac
+    if [[ "$adding" == yes ]]; then provision_service; fi
     save_command
 }
 main "$@"
 GOSTC_PAYLOAD
-printf '%s  deploy.sh\n' '24cc2629cccb386f8b2747c39ea62f31d3e04681891b86ecd3e3071561f0081a' | sha256sum --check --status - || {
+expected='8441e01c3a843c401ddba959a499b745e9c8fc20c1f6595a61247d0d63fd691f'
+if command -v sha256sum >/dev/null; then
+    printf '%s  deploy.sh\n' "$expected" | sha256sum --check --status -
+else
+    printf '%s  deploy.sh\n' "$expected" | shasum -a 256 -c -s -
+fi || {
     echo 'GOSTC bootstrap checksum mismatch' >&2
     exit 1
 }

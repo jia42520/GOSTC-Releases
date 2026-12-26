@@ -2,6 +2,8 @@
 
 支持启用了 systemd 的 Debian 13 amd64 和 arm64。全新主机使用浏览器创建管理员，已有安装请直接阅读第 4 节。新装默认关闭 Cap，不安装验证服务或生成验证密钥。
 
+部署节点或客户端请直接查看[分角色操作指南](https://github.com/jia42520/GOSTC-Releases/blob/main/DEVICES.md)，也可以跳到本文第 6 节。
+
 ## 1. 部署到新服务器
 
 ### 在线一键部署
@@ -170,10 +172,26 @@ sudo gostcctl doctor
 - 如果需要回退，先封存故障时刻的整套数据，在隔离环境恢复旧版整机快照，或使用旧版 DEB 配合相同时点的配置和数据。核对新增交易、续费和流量差额，始终保持只有一套面板可写。不得用旧程序直接连接可能已迁移的新库。
 - **只有完成修复、核账和服务验收后**，才由管理员把 `/var/backups/gostc/upgrade.pending` 移入该次快照的私人目录留档。未确认前该标记会阻止下一次安装或升级。
 
-## UDP 计量与磁盘同步
+## 6. 节点和客户端一键安装与升级
 
-节点按两个方向成功写出的 UDP 载荷字节计量。到达节点前丢失的数据不收费。节点成功交给出口套接字后，后续链路即使丢包也计入流量。每个方向分别记账，限速还涉及工作连接的协议开销。P2P 直连的业务数据不经过中继，切到中继后按实际转发量计量。
+在运行程序的目标设备上执行。同一条命令可用于新装和升级，无需填写版本号或架构。**新装时只在本机提示中录入密钥。** 升级前先备份，确认原目录和运行用户。详见[分平台操作、旧目录、校验和故障处理](https://github.com/jia42520/GOSTC-Releases/blob/main/DEVICES.md)。
 
-修订版 9 仍逐条追加计量日志。对于不超过 4,096 字节的 UDP 载荷，节点从首条记录起设置 5 毫秒定时器。累积到 128 条或 128 KiB、上报封段、正常停服时都会提前同步磁盘。较大 UDP 包和 TCP 记录保留逐条同步。
+**节点**　Debian 13 用 root 执行。也能识别面板下发的 Linux 节点。
 
-主机突然断电可能丢失尚未同步的尾部记录。定时器触发时间受系统调度和存储设备影响。需要逐条同步时，在 `/etc/gostc/node.env` 中设置 `GOSTC_UDP_SYNC=always`，在维护窗口执行 `systemctl restart gostc-node`。此操作会中断该节点上的连接，也会降低小包吞吐。删除该设置并重启节点可恢复默认策略。
+```bash
+g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/node) && bash -c "${g:?}"
+```
+
+**客户端**　Debian 13 用 root 安装后台服务。Linux 和 macOS 用普通用户安装独立客户端，之后运行 `"$HOME/GOSTC-Client/connect.sh"`。
+
+```bash
+g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/client) && bash -c "${g:?}"
+```
+
+**Windows 客户端**　用 PowerShell 7.4 或更新版执行，之后运行 `& "$HOME\GOSTC-Client\connect.ps1"`。
+
+```powershell
+& ([scriptblock]::Create((Invoke-RestMethod https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/client.ps1 -MaximumRetryCount 3 -RetryIntervalSec 2 -ConnectionTimeoutSeconds 30)))
+```
+
+仅升级时，Bash 整行末尾加 ` -- upgrade`，PowerShell 加 ` -Mode upgrade`。仅预检时将 `upgrade` 换成 `check`。已有手动解压版先退出程序，并按指南指定原目录。Debian 服务共用软件包，更新会短暂停止本机运行中的角色。后续可在已装新版工具的主机上直接用 `sudo gostc-update node` 或 `sudo gostc-update client`。
