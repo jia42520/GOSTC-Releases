@@ -1,0 +1,59 @@
+# GOSTC 下载中心
+
+[发行版 v2.0.11-6b.20261227-5](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261227-5) · [全部 SHA-256](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/SHA256SUMS.txt) · [浏览器安装说明](https://github.com/jia42520/GOSTC-Releases/blob/v2.0.11-6b.20261227-5/INSTALL.md)
+
+所有安装包、节点包和客户端均可直接下载，无需 GitHub 账号。普通用户选「客户端」，部署面板的管理员可直接使用下方 Debian 13 命令。
+
+## 客户端与平台包
+
+Intel 和 AMD 64 位处理器选 x64（amd64），Apple 芯片和其他 64 位 ARM 设备选 ARM64。平台包同时包含面板和节点程序，适用于自行管理进程的管理员。Windows x64 包含图形程序。
+
+| 系统 | 客户端 x64 | 客户端 ARM64 | 平台包 x64 | 平台包 ARM64 |
+|---|---|---|---|---|
+| Windows | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-client-6b-windows-amd64.zip) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-client-6b-windows-arm64.zip) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-6b-windows-amd64.zip) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-6b-windows-arm64.zip) |
+| macOS | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-client-6b-darwin-amd64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-client-6b-darwin-arm64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-6b-darwin-amd64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-6b-darwin-arm64.tar.gz) |
+| Linux | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-client-6b-linux-amd64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-client-6b-linux-arm64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-6b-linux-amd64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-6b-linux-arm64.tar.gz) |
+
+校验后完整解压，在面板「客户端」中新增设备，打开「查看连接方式」。Linux 和 macOS 用户在解压目录中运行 `./connect.sh`，Windows 用户在 PowerShell 中运行 `.\connect.ps1`。按提示输入面板地址和设备密钥，回到面板确认在线。请勿分享个人密钥或使用过的程序目录。
+
+## Debian 13 一键安装
+
+适用于启用了 systemd 的全新 amd64 或 arm64 主机。以 root 身份执行以下整行命令。普通用户将最后的 `sh "$f" --online` 改为 `sudo sh "$f" --online`。命令会校验脚本，脚本再校验对应架构的程序。仅做预检请在 `--online` 后加 `--check`。
+
+```sh
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/install.sh -o "$f"; echo '7554c59044e05481f2fa098d257cef85eef4b953a048e5ece06d86f75a76eb60  '"$f" | sha256sum -c -; sh "$f" --online)
+```
+
+需要 curl 和 CA 证书。如果系统缺少依赖，安装时需能访问 Debian 软件源。脚本默认使用 `127.0.0.1:8080`。远程部署请保持安装终端开启，在自己的电脑建立 SSH 转发，按提示打开带一次性令牌的完整链接，创建管理员并设置密码。不要把安装链接发给他人。新装默认关闭 Cap，可按需对接外部服务。已有部署请先备份，避免用新装向导升级。
+
+| 架构 | 安装器 | 离线向导 | 离线 ZIP | 软件包 |
+|---|---|---|---|---|
+| amd64 | [ELF](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-debian13-amd64) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-debian13-amd64.sha256) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-wizard-debian13-amd64.tar.gz) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-wizard-debian13-amd64.tar.gz.sha256) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/GOSTC-6B-Debian13-amd64.zip) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/GOSTC-6B-Debian13-amd64.zip.sha256) | [DEB](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-6b-debian13-amd64.deb) |
+| arm64 | [ELF](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-debian13-arm64) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-debian13-arm64.sha256) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-wizard-debian13-arm64.tar.gz) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-wizard-debian13-arm64.tar.gz.sha256) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/GOSTC-6B-Debian13-arm64.zip) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/GOSTC-6B-Debian13-arm64.zip.sha256) | [DEB](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-6b-debian13-arm64.deb) |
+
+[下载脚本](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/install.sh) · [脚本校验文件](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/install.sh.sha256)。离线安装请选择一种压缩格式，核对校验值后解压，在解压目录内运行 `sudo sh install.sh --offline`。单独安装 DEB 不会自动启动浏览器向导。已有程序目录或服务时请先运行 `sudo gostcctl doctor`。
+
+## 节点包
+
+[Linux amd64](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-linux-amd64.gz) · [Linux arm64](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/gostc-linux-arm64.gz) · [双架构 ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/node-packages.zip)
+
+Debian 13 面板已随包提供两种 Linux 节点程序。一键安装节点时无需再下载。手动分发时将双架构 ZIP 解压得到 `node-packages` 目录，保留两个文件的 `.gz` 扩展名。节点密钥由自己的面板签发，与下载无关。
+
+## 校验与安全
+
+将压缩包与 [校验清单](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-5/SHA256SUMS.txt) 放在同一目录。按实际文件名核对对应行，示例如下。
+
+```sh
+# Debian / Linux
+sha256sum --check --ignore-missing SHA256SUMS.txt
+# macOS
+shasum -a 256 gostc-client-6b-darwin-arm64.tar.gz
+```
+
+```powershell
+Get-FileHash .\gostc-client-6b-windows-amd64.zip -Algorithm SHA256
+```
+
+只运行校验一致的文件。发行包未做商业代码签名或公证，请遵守组织的安全策略。GitHub 自动生成的 `Source code` 压缩包仅含本下载页、说明、许可声明、安装脚本和校验清单。实际程序请从上方表格或发行版附件获取。
+
+[FRP 组件许可声明](FRP-NOTICES.txt)
