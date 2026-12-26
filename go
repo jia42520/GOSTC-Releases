@@ -350,6 +350,7 @@ take_snapshot() {
         [[ "$(systemctl show --value -p ActiveState "gostc-$role.service")" == inactive ]] ||
             fail "$role 未正常停止，已取消升级"
     done
+    state_inventory >state.before || fail '无法读取停服数据目录或密钥属性'
     (
         cd "$snapshot"
         tar --acls --xattrs --numeric-owner -cpf state.tar.part -C / -- "${paths[@]}"
@@ -385,12 +386,58 @@ start_services() {
     done
 }
 
+# Compare the stopped host to its own snapshot. Once services start, WAL
+# replay and SQLite recovery can legitimately change the same files.
+state_inventory() {
+    local role dir file
+    (
+        cd /
+        for role in "${roles[@]}"; do
+            dir="var/lib/gostc-$role"
+            if exists "$dir"; then
+                [[ -d "$dir" && ! -L "$dir" ]] || exit 1
+                find "$dir" -print0 || exit 1
+            fi
+        done
+        for file in etc/gostc/{node,client,cap}.key; do
+            if exists "$file"; then
+                [[ -f "$file" && ! -L "$file" ]] || exit 1
+                printf '%s\0' "$file"
+                stat -c '%u:%g:%a:%h:%n' "$file" || exit 1
+                printf '\0'
+            fi
+        done
+    ) | sort -z
+}
+
+verify_stopped_state() {
+    local item
+    local -a data=()
+    state_inventory >state.after || fail '无法读取升级后的数据目录或密钥属性'
+    cmp -s state.before state.after || fail '升级后数据文件清单或密钥权限发生变化，请核查快照'
+    # GNU tar compares archived bytes, metadata and symlinks but ignores
+    # new files. The NUL-delimited inventory above catches additions too.
+    for item in "${paths[@]}"; do
+        if [[ "$item" == var/lib/gostc-* ]]; then data+=("$item"); fi
+    done
+    if (( ${#data[@]} )); then
+        tar --acls --xattrs --numeric-owner -df "$snapshot/state.tar" -C / -- "${data[@]}" \
+            >"$snapshot/state.diff" 2>&1 || fail '升级后数据与停服快照不符，请检查快照目录中的 state.diff'
+        rm -- "$snapshot/state.diff"
+    fi
+    note '已核对配置、密钥和停服数据，准备恢复原服务'
+}
+
 upgrade_host() {
     inspect_host
     take_snapshot
     # dpkg reports edited conffiles too. Verify their pre-upgrade content separately.
+    local secret cfg
+    local -a protected_env=()
     sha256sum /etc/gostc/{panel,node,client}.env >settings.sha256
-    local secret
+    for cfg in /etc/gostc/{panel,node,client}.env; do
+        if [[ "$(stat -c '%u:%a:%h' -- "$cfg")" == 0:400:1 ]]; then protected_env+=("$cfg"); fi
+    done
     for secret in /etc/gostc/{cap,node,client}.key; do
         if [[ -f "$secret" ]]; then sha256sum "$secret" >>settings.sha256; fi
     done
@@ -407,6 +454,16 @@ upgrade_host() {
         {print}
     ')
     [[ -z "$verify" ]] || fail '已安装的程序文件校验失败'
+    # postinst defaults the .env files to 0600. Retain stricter read-only
+    # files after the digest check, without granting any new permissions.
+    if (( ${#protected_env[@]} )); then
+        for cfg in "${protected_env[@]}"; do
+            [[ -f "$cfg" && ! -L "$cfg" && "$(stat -c '%u:%a:%h' -- "$cfg")" =~ ^0:(400|600):1$ ]] ||
+                fail '只读配置文件属性异常，请核查快照'
+            chmod 0400 "$cfg"
+        done
+    fi
+    verify_stopped_state
     phase=starting
     start_services
     rm -- "$backups/upgrade.pending"
@@ -422,6 +479,7 @@ cleanup() {
     set +e
     if [[ -n "$agent" ]]; then cleanup_agent; fi
     if [[ "$phase" == stopping ]]; then
+        if (( rc == 0 )); then rc=1; fi
         note '升级在替换程序前中断，正在恢复原服务'
         rm -f -- "$snapshot/state.tar.part"
         for role in "${roles[@]}"; do
@@ -431,6 +489,7 @@ cleanup() {
         done
         if [[ "$restored" == yes ]]; then rm -f -- "$backups/upgrade.pending"; else note '请检查 gostcctl doctor'; fi
     elif [[ "$phase" == installing || "$phase" == starting ]]; then
+        if (( rc == 0 )); then rc=1; fi
         if [[ "$phase" == starting ]]; then
             for role in client node panel; do
                 if running "$role"; then systemctl stop "gostc-$role.service" || note "请检查 $role 服务"; fi
@@ -1023,7 +1082,7 @@ main() {
 }
 main "$@"
 GOSTC_PAYLOAD
-expected='8441e01c3a843c401ddba959a499b745e9c8fc20c1f6595a61247d0d63fd691f'
+expected='a04b04f1b05a82ddf2745ae728f42e83b619e59bfaf8b867de6d54a5d19a0add'
 if command -v sha256sum >/dev/null; then
     printf '%s  deploy.sh\n' "$expected" | sha256sum --check --status -
 else
