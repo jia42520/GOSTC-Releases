@@ -53,7 +53,14 @@ fetch() {
     local -a opts=(-qfsS --proto '=https' --proto-redir '=https' --connect-timeout 15
                    --speed-limit 512 --speed-time 60 --max-time "$seconds"
                    --max-filesize "$limit" --max-redirs 5)
-    if [[ "$out" != latest ]]; then opts+=(-L); fi
+    # A cached 302 can point to yesterday's release even after Latest changes.
+    # Only the lookup varies. The checksum and binary URLs stay tag-pinned.
+    if [[ "$out" == latest ]]; then
+        opts+=(-H 'Cache-Control: no-cache')
+        url+="?gostc=$(date +%s)-$RANDOM"
+    else
+        opts+=(-L)
+    fi
     for attempt in 1 2 3 4; do
         rm -f -- "$out.part"
         if result=$(curl "${opts[@]}" -o "$out.part" -w '%{http_code} %{redirect_url}' "$url"); then
@@ -450,7 +457,7 @@ main() {
 }
 main "$@"
 GOSTC_PAYLOAD
-printf '%s  deploy.sh\n' '12e305479786c8d4736484490d648a44b964a46253067d60a7de2be8940baa43' | sha256sum --check --status - || {
+printf '%s  deploy.sh\n' '24cc2629cccb386f8b2747c39ea62f31d3e04681891b86ecd3e3071561f0081a' | sha256sum --check --status - || {
     echo 'GOSTC bootstrap checksum mismatch' >&2
     exit 1
 }
