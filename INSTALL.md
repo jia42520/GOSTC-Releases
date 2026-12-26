@@ -9,23 +9,23 @@
 在运行 systemd 的 Debian 13 服务器上以 root 执行。支持 amd64 和 arm64，需要 Bash、curl 与 CA 证书，无需登录 GitHub。普通用户可先执行 `sudo -i` 进入 root 终端。
 
 ```bash
-g=$(curl -qfsS --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}"
+g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}"
 ```
 
 每次新装都会自动选择 [GitHub 最新稳定版](https://github.com/jia42520/GOSTC-Releases/releases/latest)。下载失败最多重试 3 次，校验通过后才运行对应架构的安装器。只预检可在整行末尾追加 ` -- check`，自定义端口追加 ` -- --port 18080`。已有部署请使用下方升级步骤。
 
-命令会先下载完整入口，下载失败或内容为空时不会调用安装脚本。`g` 是当前终端的临时变量，每条命令均可独立复制。如果缺少 curl，以 root 运行 `apt-get update && apt-get install -y ca-certificates curl`。确认 `/var/tmp` 可写，且允许执行经校验的程序。
+入口每次下载限时 30 秒，最多重试 3 次。下载失败或内容为空时不会调用安装脚本。`g` 是当前终端的临时变量，每条命令均可独立复制。如果缺少 curl，以 root 运行 `apt-get update && apt-get install -y ca-certificates curl`。确认 `/var/tmp` 可写，且允许执行经校验的程序。
 
 **只做预检**时可以用普通用户执行。预检会下载并检查最新安装器和必要依赖，不安装软件、不启停服务、不创建快照。
 
 ```bash
-g=$(curl -qfsS --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- check
+g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- check
 ```
 
 **需要改端口**时可用以下命令。向导和面板都会使用指定端口，范围为 1024 到 65535。
 
 ```bash
-g=$(curl -qfsS --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- --port 18080
+g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- --port 18080
 ```
 
 线上命令会校验入口内的部署脚本，对比标签与发行附件中的 `SHA256SUMS.txt`，再核对安装器的 SHA-256、版本、架构和内置 DEB。每次只解析一次最新版本，避免发布切换时混用不同版本的清单和程序。校验失败会停止。入口信任 GitHub HTTPS 和发布仓库的维护权限，校验值不能代替独立的发布者签名。
@@ -34,8 +34,8 @@ g=$(curl -qfsS --retry 3 --retry-all-errors https://raw.githubusercontent.com/ji
 
 ```bash
 base=https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main
-curl -qfsS --retry 3 --retry-all-errors "$base/go" -o go &&
-curl -qfsS --retry 3 --retry-all-errors "$base/go.sha256" -o go.sha256 &&
+curl -qfsSm30 --retry 3 --retry-all-errors "$base/go" -o go &&
+curl -qfsSm30 --retry 3 --retry-all-errors "$base/go.sha256" -o go.sha256 &&
 sha256sum --check go.sha256 && bash go --help
 less go
 ```
@@ -106,7 +106,7 @@ sudo gostc-update
 旧版主机首次使用或需要刷新本机升级工具时，以 root 执行以下整行命令。
 
 ```bash
-g=$(curl -qfsS --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- upgrade
+g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- upgrade
 ```
 
 仅升级本机由 `gostc-6b` 软件包管理的角色。同版本跳过安装和重启，较新版本拒绝降级。升级会先校验下载，再停止原来运行的服务，在 `/var/backups/gostc/` 创建并核验快照，安装后按原状态启动。核对登录、账单、节点连接与流量后再开放业务。
