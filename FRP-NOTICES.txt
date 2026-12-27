@@ -5,6 +5,9 @@ lifecycle and ordinary UDP forwarding for datagram integrity and payload
 accounting. The XTCP visitor and proxy include a QUIC datagram probe
 for relay fallback before opening a new stream. TCP and STCP relays
 report accepted bytes after each write, including partial writes.
+Managed TCP work connections can negotiate staged uploads. Modified
+message and proxy hooks release staged data after accounting and connect
+accepted TCP payloads to the local accounting journal.
 The following Apache License applies to upstream components.
 
 Apache License

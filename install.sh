@@ -5,9 +5,9 @@ umask 077
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 unset CDPATH
-tag=v2.0.11-6b.20261227-11
-sha_amd64=0c245a98a42137220f5247608aceba2f722aec903da8d9eb4bce0ca6e59ba2b1
-sha_arm64=d7c663f72923b56d8cd7eb9d00b42d149d3c1a8956765128bef7c244a8a0ce6c
+tag=v2.0.11-6b.20261227-12
+sha_amd64=b7995946ce310132db27301aa9b108197f17559decdca4767c830436215621f6
+sha_arm64=e7faccbd6271cba8072dcaf1e943843de0592e3e1fa030eaa76ee8a142092680
 base="https://github.com/jia42520/GOSTC-Releases/releases/download/$tag"
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
