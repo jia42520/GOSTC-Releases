@@ -74,6 +74,13 @@ fetch() {
     fi
     for attempt in 1 2 3 4; do
         rm -f -- "$out.part"
+        # Keep the tag-side checksum independent of the Release attachment.
+        # The contents API returns the same file at the already selected tag.
+        if [[ "$out" == pins && "$attempt" == 3 ]]; then
+            url="https://api.github.com/repos/$repo/contents/SHA256SUMS.txt?ref=$tag"
+            opts+=(-H 'Accept: application/vnd.github.raw+json')
+            note "正在通过 GitHub API 读取 $tag 的校验清单"
+        fi
         if result=$(curl "${opts[@]}" -o "$out.part" -w '%{http_code} %{redirect_url}' "$url"); then
             code=${result%% *}
             if [[ "$out" == latest && "$code" == 302 ]]; then
@@ -1082,7 +1089,7 @@ main() {
 }
 main "$@"
 GOSTC_PAYLOAD
-expected='a04b04f1b05a82ddf2745ae728f42e83b619e59bfaf8b867de6d54a5d19a0add'
+expected='9e02650e66ee14ac8c4506d3dde427c709a470ff860a50e9cd59162d7ae7c21c'
 if command -v sha256sum >/dev/null; then
     printf '%s  deploy.sh\n' "$expected" | sha256sum --check --status -
 else

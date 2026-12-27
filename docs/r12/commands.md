@@ -3,29 +3,30 @@
 [修订版 12 下载](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261227-12) · [安装与恢复](https://github.com/jia42520/GOSTC-Releases/blob/v2.0.11-6b.20261227-12/INSTALL.md) · [设备指南](https://github.com/jia42520/GOSTC-Releases/blob/v2.0.11-6b.20261227-12/DEVICES.md)
 
 - 在对应主机按面板 → 节点 → 客户端的顺序执行。每次只选一个操作。Debian 13 系统服务使用 root 和 Bash，支持 amd64、arm64，需启用 systemd。
-- 2026 年 12 月 27 日核对时，GitHub 稳定版为 v2.0.11-6b.20261227-12。常规在线命令随最新稳定版更新，预检与正式执行各查一次版本。只允许修订版 12 时，请先确认版本并使用指定版本的发行包。
-- 升级前暂停业务写入，等待节点补报完成，另存配置、密钥、面板数据、节点流量目录和隐藏文件。Debian 三个角色共用软件包，升级会短暂停止同机运行的服务。每台主机分别操作。
+- 常规在线命令会获取运行时的最新稳定版。预检和正式执行各查一次版本。限定版本时，请使用修订版 12 发行包。
+- 若 GitHub Raw 下载失败，常规 Bash 命令会自动改从 GitHub Pages 获取同一份入口脚本。入口通过 SHA-256 校验后才执行。看到 503 后请等命令结束，勿重复启动。
+- 升级前暂停业务写入，等待节点补报完成，另存配置、密钥、面板数据、节点流量目录和隐藏文件。Debian 三个角色共用软件包，升级会短暂停止同机运行的服务。
 
 ## 01　面板
 
-保持终端开启，按提示通过 SSH 转发访问默认的 127.0.0.1:8080。打开终端打印的完整临时链接创建管理员，链接 20 分钟内有效，请勿外传。远程设备接入前，先配置可信 HTTPS 和 WebSocket 转发。
+保持终端开启。按提示通过 SSH 转发访问默认的 127.0.0.1:8080。打开终端打印的完整临时链接创建管理员，链接 20 分钟内有效，请勿外传。远程设备接入前，先配置可信 HTTPS 和 WebSocket 转发。
 
 **全新安装**
 
 ```bash
-g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- install
+(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r12/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r12/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" install)
 ```
 
 **仅升级**
 
 ```bash
-g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- upgrade
+(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r12/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r12/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" upgrade)
 ```
 
 **仅预检**
 
 ```bash
-g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- check
+(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r12/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r12/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" check)
 ```
 
 ## 02　节点
@@ -35,19 +36,19 @@ g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com
 **全新安装**
 
 ```bash
-g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/node) && bash -c "${g:?}" -- install
+(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r12/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r12/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" node install)
 ```
 
 **仅升级**
 
 ```bash
-g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/node) && bash -c "${g:?}" -- upgrade
+(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r12/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r12/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" node upgrade)
 ```
 
 **仅预检**
 
 ```bash
-g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/node) && bash -c "${g:?}" -- check
+(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r12/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r12/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" node check)
 ```
 
 ## 03　客户端后台服务
@@ -57,19 +58,19 @@ g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com
 **全新安装**
 
 ```bash
-g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/client) && bash -c "${g:?}" -- install
+(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r12/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r12/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" client install)
 ```
 
 **仅升级**
 
 ```bash
-g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/client) && bash -c "${g:?}" -- upgrade
+(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r12/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r12/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" client upgrade)
 ```
 
 **仅预检**
 
 ```bash
-g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/client) && bash -c "${g:?}" -- check
+(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r12/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r12/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" client check)
 ```
 
 ## 04　部署后核对
@@ -101,13 +102,13 @@ apt-get update && apt-get install -y bash curl ca-certificates
 **全新安装**
 
 ```bash
-g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/client) && bash -c "${g:?}" -- install
+(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r12/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r12/$h.sh" || exit 1; echo "$h  $f" | if command -v sha256sum >/dev/null; then sha256sum -c -; else shasum -a 256 -c -; fi && bash "$f" client install)
 ```
 
 **仅升级**
 
 ```bash
-g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/client) && bash -c "${g:?}" -- upgrade
+(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r12/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r12/$h.sh" || exit 1; echo "$h  $f" | if command -v sha256sum >/dev/null; then sha256sum -c -; else shasum -a 256 -c -; fi && bash "$f" client upgrade)
 ```
 
 **启动连接**
@@ -145,13 +146,13 @@ g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com
 **固定修订版 12 新装面板**
 
 ```bash
-g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/v2.0.11-6b.20261227-12/install.sh) && sh -c "${g:?}" -- --online
+(h=9b5237d7b4ae2f20143b99971a6e5e17c0b5b46eaabc9269da8045893e23b19d; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/v2.0.11-6b.20261227-12/install.sh" || curl -qfsSm30 -L --proto-redir '=https' --retry 2 --retry-all-errors -o "$f" "https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-12/install.sh" || exit 1; echo "$h  $f" | sha256sum -c - && sh "$f" --online)
 ```
 
 **面板新装用 18080 端口**
 
 ```bash
-g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- install --port 18080
+(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r12/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r12/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" install --port 18080)
 ```
 
 **本机包升级**

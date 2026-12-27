@@ -2,7 +2,7 @@
 
 **[一键复制部署命令](https://jia42520.github.io/GOSTC-Releases/r12/)** · [在线查看 Markdown 清单](https://github.com/jia42520/GOSTC-Releases/blob/main/docs/r12/commands.md) · [下载 HTML](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-12/GOSTC-r12-deploy-commands.html) · [下载 Markdown](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-12/GOSTC-r12-deploy-commands.md)
 
-按面板、节点、客户端选择安装、升级或预检命令。常规在线命令会获取执行时的最新稳定版。
+建议从上方复制页选择面板、节点或客户端命令。页面中的 Debian 命令在 GitHub Raw 不可用时自动切换到 GitHub Pages，执行前校验入口脚本的 SHA-256。常规在线命令会获取执行时的最新稳定版。
 
 [发行版 v2.0.11-6b.20261227-12](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261227-12) · [安装包及脚本 SHA-256](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-12/SHA256SUMS.txt) · [安装、升级与恢复说明](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md)
 
