@@ -1,6 +1,10 @@
 # GOSTC 下载中心
 
-[发行版 v2.0.11-6b.20261227-12](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261227-12) · [全部 SHA-256](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-12/SHA256SUMS.txt) · [安装、升级与恢复说明](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md)
+**[一键复制部署命令](https://jia42520.github.io/GOSTC-Releases/r12/)** · [在线查看 Markdown 清单](https://github.com/jia42520/GOSTC-Releases/blob/main/docs/r12/commands.md) · [下载 HTML](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-12/GOSTC-r12-deploy-commands.html) · [下载 Markdown](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-12/GOSTC-r12-deploy-commands.md)
+
+按面板、节点、客户端选择安装、升级或预检命令。常规在线命令会获取执行时的最新稳定版。
+
+[发行版 v2.0.11-6b.20261227-12](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261227-12) · [安装包及脚本 SHA-256](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261227-12/SHA256SUMS.txt) · [安装、升级与恢复说明](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md)
 
 **修订版 12** 修复了节点断电后普通 TCP 和 UDP 可能少计的问题。先备份面板数据、配置、密钥和节点计量目录，再依次升级面板、节点和客户端。新版节点与客户端配套使用后，上传数据在计量日志同步后交付。断电恢复后请等补报完成，再到面板「备份与恢复」核对流量。
 
