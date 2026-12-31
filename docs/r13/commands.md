@@ -1,6 +1,6 @@
-# GOSTC 6B 修订版 15 · 安装与升级命令
+# GOSTC 6B 修订版 16 · 安装与升级命令
 
-[一键复制](https://jia42520.github.io/GOSTC-Releases/r15/) · [带校验的备用命令](https://jia42520.github.io/GOSTC-Releases/r15/verified.html) · [安装指南](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md) · [设备指南](https://github.com/jia42520/GOSTC-Releases/blob/main/DEVICES.md)
+[一键复制](https://jia42520.github.io/GOSTC-Releases/r16/) · [带校验的备用命令](https://jia42520.github.io/GOSTC-Releases/r16/verified.html) · [安装指南](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md) · [设备指南](https://github.com/jia42520/GOSTC-Releases/blob/main/DEVICES.md)
 
 在线命令跟随 GitHub 稳定版。按面板、节点、客户端顺序逐台执行。新装支持自动识别公网 IP。升级前停写，等候流量补报并备份数据库、配置、密钥及计量目录。
 
@@ -12,7 +12,7 @@ Debian 13 · root · Bash
 
 公网 IP 自动申请并续签 Let’s Encrypt 证书，无需域名。请预留公网 TCP 80 或 443，并允许 HTTPS 出站。面板端口仅向可信来源开放。运行前请确认有权使用该 IP，并同意 Let’s Encrypt 订户协议。
 
-[订户协议](https://letsencrypt.org/repository/) · [升级并开启公网 HTTPS](https://jia42520.github.io/GOSTC-Releases/r15/#upgrade-public)
+[订户协议](https://letsencrypt.org/repository/) · [升级并开启公网 HTTPS](https://jia42520.github.io/GOSTC-Releases/r16/#upgrade-public)
 
 **全新安装** · 8080 · 自动申请 IP 证书
 

@@ -1,12 +1,12 @@
 # GOSTC 6B · Debian 13 一键部署与升级
 
-[复制部署命令](https://jia42520.github.io/GOSTC-Releases/r15/) · [修订版 15 下载](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261231-15) · [SHA-256 校验清单](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/SHA256SUMS.txt)
+[复制部署命令](https://jia42520.github.io/GOSTC-Releases/r16/) · [修订版 16 下载](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261231-16) · [SHA-256 校验清单](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/SHA256SUMS.txt)
 
-支持启用了 systemd 的 Debian 13 amd64 和 arm64。全新主机使用浏览器创建管理员，已有安装请直接阅读第 4 节。已初始化的面板可选择[升级并开启公网 HTTPS](https://jia42520.github.io/GOSTC-Releases/r15/#upgrade-public)。新装默认关闭 Cap，不安装验证服务或生成验证密钥。
+支持启用了 systemd 的 Debian 13 amd64 和 arm64。全新主机使用浏览器创建管理员，已有安装请直接阅读第 4 节。已初始化的面板可选择[升级并开启公网 HTTPS](https://jia42520.github.io/GOSTC-Releases/r16/#upgrade-public)。新装默认关闭 Cap，不安装验证服务或生成验证密钥。
 
 部署节点或客户端请直接查看[分角色操作指南](https://github.com/jia42520/GOSTC-Releases/blob/main/DEVICES.md)，也可以跳到本文第 6 节。
 
-修订版 15 的 Debian 包版本为 `2.0.11+6b.20261231-15`。在线命令跟随 GitHub 稳定版。需要固定版本时，从上方下载同一架构的离线包和校验文件。已有实例请使用升级流程。
+修订版 16 的 Debian 包版本为 `2.0.11+6b.20261231-16`。在线命令跟随 GitHub 稳定版。需要固定版本时，从上方下载同一架构的离线包和校验文件。已有实例请使用升级流程。
 
 ### 公网 IP 证书与自动续签
 
@@ -93,7 +93,7 @@ sudo sh install.sh --offline
 终端出现 `remote error: tls: unknown certificate`，表示某次连接已到达 HTTPS 服务，对端在握手时拒绝了证书。日志中的来源 IP 可能属于其他访问者。单凭这条日志无法确定是你的浏览器，也无法确定拒绝的具体原因。
 
 1. 暂停输入账号密码，不要跳过证书警告。若停在旧向导且尚未初始化，先按 Ctrl+C，再按原端口续装。已经初始化请走第 4 节。R14 旧公网自签名证书会在升级时尝试替换。
-2. 已安装 R15 后执行以下命令。`address --trusted` 只在公网 IP、系统信任链和当前 HTTPS 登录页均校验通过时成功。已配置域名反向代理的站点另查该代理的证书。直接使用 IP 时，要访问输出中的完整登录地址。
+2. 已安装 R16 后执行以下命令。`address --trusted` 只在公网 IP、系统信任链和当前 HTTPS 登录页均校验通过时成功。已配置域名反向代理的站点另查该代理的证书。直接使用 IP 时，要访问输出中的完整登录地址。
 
 ```bash
 sudo gostcctl address --trusted
@@ -175,7 +175,7 @@ g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com
 
 ### 已安装面板一键升级并开启公网 HTTPS
 
-在[在线复制页的「升级并开启公网 HTTPS」](https://jia42520.github.io/GOSTC-Releases/r15/#upgrade-public)复制下方命令。完成备份后，在面板服务器以 root 执行一次即可。普通 `upgrade` 和 `sudo gostc-update` 保留原访问方式，两种升级命令任选其一。
+在[在线复制页的「升级并开启公网 HTTPS」](https://jia42520.github.io/GOSTC-Releases/r16/#upgrade-public)复制下方命令。完成备份后，在面板服务器以 root 执行一次即可。普通 `upgrade` 和 `sudo gostc-update` 保留原访问方式，两种升级命令任选其一。
 
 ```bash
 g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- upgrade --access auto
@@ -188,7 +188,7 @@ g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com
 
 ### 已安装面板如何查看和切换入口
 
-执行普通升级后，在 R15 面板主机运行 `sudo gostcctl address` 可检查本机 HTTPS 监听并查看登录地址、证书指纹和到期时间。这项检查无法确认云平台允许外部入站。配置了域名反向代理的站点请按原域名访问。
+执行普通升级后，在 R16 面板主机运行 `sudo gostcctl address` 可检查本机 HTTPS 监听并查看登录地址、证书指纹和到期时间。这项检查无法确认云平台允许外部入站。配置了域名反向代理的站点请按原域名访问。
 
 如果确实要为已初始化的本机面板增加 HTTPS 入口，请先确认维护窗口和备份。以下命令会短暂停服并按需获取证书，适用于 HTTP 保留在 `127.0.0.1` 的部署。IP 变化时可按此流程更新，完成后请重新核对指纹和站点设置中的对外地址。
 
@@ -203,7 +203,7 @@ sudo gostcctl address
 
 `/var/lib/gostc-panel/data/panel-https.json` 和 `/var/lib/gostc-panel/.panel-acme/` 包含证书、私钥及 ACME 账户，仅允许服务账号读写。升级快照包含这些文件。面板内的业务备份不包含此主机专用文件，请单独加密备份并限制访问。恢复演练副本暂停期间不会启动独立的 IP 入口。
 
-### 从旧版升级到修订版 15
+### 从旧版升级到修订版 16
 
 升级面板前暂停业务写入，另存数据库、配置、密钥和完整计量目录。外部 MySQL 数据库须单独做一致性备份。先在隔离环境验证恢复，再开始升级。
 

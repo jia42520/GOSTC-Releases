@@ -1,8 +1,23 @@
 # GOSTC 节点与客户端安装、升级和验收
 
-[复制部署命令](https://jia42520.github.io/GOSTC-Releases/r15/) · [修订版 15 下载](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261231-15) · [最新稳定版](https://github.com/jia42520/GOSTC-Releases/releases/latest) · [面板部署与升级](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md)
+[复制部署命令](https://jia42520.github.io/GOSTC-Releases/r16/) · [修订版 16 下载](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261231-16) · [最新稳定版](https://github.com/jia42520/GOSTC-Releases/releases/latest) · [面板部署与升级](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md)
 
-R15 在公网 IP 上自动申请并续签受信任的 HTTPS 证书。先用 `sudo gostcctl address --trusted` 核对面板入口，再将相同 IP 和端口填入节点和客户端，保持 TLS 开启。公网证书会自动更新，不要把短期证书固定到设备上。使用域名反向代理时，需要匹配域名的证书和 WebSocket 转发。
+R16 在公网 IP 上自动申请并续签受信任的 HTTPS 证书。先用 `sudo gostcctl address --trusted` 核对面板入口，再将相同 IP 和端口填入节点和客户端，保持 TLS 开启。公网证书会自动更新，不要把短期证书固定到设备上。使用域名反向代理时，需要匹配域名的证书和 WebSocket 转发。
+
+### 自签名面板的节点安装
+
+1. 在面板服务器上执行 `sudo gostcctl address`。用可信控制台核对登录地址和 HTTPS 证书的 64 位 SHA-256 指纹。只把公开证书交给节点，**不要复制包含私钥的 `panel-https.json`**。
+2. 在「节点管理 → 一键安装」填写面板的 `https://IP:端口`，省略 `/login`。选择 SSH 自动安装时，先在目标主机控制台核对弹窗所示算法的 SSH 主机指纹，再确认登录。选择命令行安装时，核对弹窗里的面板证书指纹，把完整命令粘贴到目标主机的 root 终端。命令 10 分钟内有效，只能领取一次。命令中含临时授权，不要发给别人。
+3. 只在使用内置自签名证书且 HTTPS 入口的 IP 和端口一致时，面板才会附带证书。命令从首次下载脚本起就校验证书。两种安装方式都把证书保存到 `/opt/gostc-node-编号/panel.crt`，由该节点服务的 `SSL_CERT_FILE` 引用。其他服务和系统 CA 保持原样。面板确认本次进程注册且服务检查成功后才显示安装成功。
+4. 更换自签名证书后核对新指纹，再从原节点卡片重新执行 SSH 安装或生成新命令。重装会短暂中断连接，原命令无法使用新证书。改用公有可信域名后重新安装会清理旧证书引用。失败回滚会恢复原有程序、密钥、服务单元和证书。原证书已经失效时仍要更新证书才能联网。
+
+**使用 Debian 固定入口时**，每个节点只选择一种安装方式。已有 `gostc-node.service` 的主机请保留原服务和队列。新装时，同机面板地址匹配会自动核对指纹。跨机交互安装若提示证书不受信任，请从面板控制台独立取得指纹。无人值守新装可用下列参数，需要 `openssl` 和 `coreutils`。请先从[本版入口](https://raw.githubusercontent.com/jia42520/GOSTC-Releases/v2.0.11-6b.20261231-16/node)取得 `node`，用[同版摘要](https://raw.githubusercontent.com/jia42520/GOSTC-Releases/v2.0.11-6b.20261231-16/node.sha256)核对。入口仍按最新稳定版下载程序。
+
+```bash
+bash node install --addr 192.0.2.15:18080 --key-file /root/node.key --panel-sha256 "$PANEL_SHA256"
+```
+
+将示例地址替换为真实面板地址，`PANEL_SHA256` 填入已核实的 64 位十六进制指纹。脚本核对证书摘要、用途、有效期和主机名后，单独保存公有证书到 `/etc/ssl/gostc-node-panel.crt`，由 `/etc/gostc/node.env` 引用。请将该文件纳入备份。已安装的 Debian 节点换证时，通过可信通道取得新 PEM 公有证书，核对指纹后换掉上述文件，保留原密钥和队列，再运行 `sudo gostcctl restart node` 并检查在线状态。指纹不匹配时先核实原因，勿改用明文。
 
 ## 1　先选运行方式
 
@@ -53,7 +68,7 @@ g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com
 1. 出现地址提示时，填入 `panel.example.test:443`，换成真实面板主机和端口。也接受 `192.0.2.10:443` 或 `[2001:db8::1]:443` 这样的格式。地址不带 `https://`、路径、用户名或密码。跨机部署时 `127.0.0.1` 指向设备自身。
 2. 确认地址无误，按提示粘贴本角色的密钥并回车。输入期间没有字符或星号回显。不要在命令末尾拼接密钥，也不要把密钥发给他人。新装默认启用 TLS。
 3. 下载和校验完成后，脚本设置连接地址、保存密钥、启动所选服务并设置开机自启。看到启动成功后，还要在面板确认在线并做一次真实业务测试。
-4. 在「节点安装」或客户端「连接方式」中可直接复制固定命令。旧面板上的一次性命令仍走面板授权流程，不适用于长期保存。固定命令只从公开仓库下载程序，配对信息由你在本机提供。
+4. 在「节点安装」或客户端「连接方式」中可直接复制固定命令。面板生成的一次性命令走面板授权流程，不适用于长期保存。固定命令只从公开仓库下载程序，配对信息由你在本机提供。
 
 ### 2.5 无人值守的新装
 
@@ -108,7 +123,7 @@ g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com
 g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/node) && bash -c "${g:?}" -- upgrade --deb
 ```
 
-只操作所选方式。编号节点下载对应架构的 `gostc-linux-架构.gz`，保留原有服务单元、部署标识、连接参数、密钥与队列。校验后将旧程序、单元和密钥备份到 `/var/backups/gostc/gostc-node-编号-随机值/`。该备份不包含队列，升级前另存原队列并确认没有待补报数据。程序相同时跳过替换。版本切换后若启动检查失败，尝试恢复旧程序和运行状态。自定义单元覆盖项、非标准目录或多个候选目标会要求人工确认，避免误操作。
+只操作所选方式。编号节点下载对应架构的 `gostc-linux-架构.gz`，保留原有服务单元、部署标识、连接参数、密钥与队列。校验后将旧程序、单元、密钥和已配置的 `panel.crt` 备份到 `/var/backups/gostc/gostc-node-编号-随机值/`。该备份不包含队列，升级前另存原队列并确认没有待补报数据。程序相同时跳过替换。版本切换后若启动检查失败，尝试恢复旧程序和运行状态。自定义单元覆盖项、非标准目录或多个候选目标会要求人工确认，避免误操作。
 
 部分旧版 systemd 服务未指定 HOME，可能循环报告「无法初始化本地流量队列」。对符合旧模板且缺少 HOME 和自定义队列设置的停用或相关循环重启实例，工具可以在原单元的 `.service.d/90-gostc-home.conf` 补充 `HOME=/root`。已有单元及密钥保持原样。若服务明确设置了队列位置，请保留原路径并自行检查权限和可用空间。编号节点后续仍使用在线节点命令。
 
@@ -208,7 +223,7 @@ sudo gostcctl status client
 
 ## 8　升级后逐项核对配置与流量
 
-升级到修订版 15 时，先备份并更新面板，再依次升级节点、客户端和 P2P 访问端。Debian 服务用 `gostcctl version` 核对 `2.0.11+6b.20261231-15`，独立程序用 `gostc -version` 核对 `v2.0.11-6b.20261231-15`。设备上报的协议版本保持兼容，核对安装结果请以程序输出为准。
+升级到修订版 16 时，先备份并更新面板，再依次升级节点、客户端和 P2P 访问端。Debian 服务用 `gostcctl version` 核对 `2.0.11+6b.20261231-16`，独立程序用 `gostc -version` 核对 `v2.0.11-6b.20261231-16`。设备上报的协议版本保持兼容，核对安装结果请以程序输出为准。
 
 升级前后都要保留流量队列目录及其隐藏文件。原连接在重启时断开，重新建立隧道后才会协商计量方式。确认原设备编号和地址不变，核验 TCP 与 UDP 往返，等待补报完成后复核账单。中途断电后，出口已接收的在途字节可能高于对端已完成请求的字节数。
 

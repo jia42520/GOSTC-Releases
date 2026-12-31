@@ -36,6 +36,7 @@ port=''
 access=''
 panel_data=/var/lib/gostc-panel/data
 panel_identity=$panel_data/panel-https.json
+node_cert=/etc/ssl/gostc-node-panel.crt
 previous_identity=$panel_identity.before-access
 panel_before=''
 identity_change=none
@@ -60,6 +61,7 @@ GOSTC 6B / Debian 13 / amd64、arm64
   sudo gostc-update [node|client]     只升级，预检用 --check
   sudo gostcctl renew               检查公网证书并按需续签
   --addr 主机:端口 --key-file /root/private.key  服务新装，默认 TLS
+  --panel-sha256 证书指纹             新装节点时指定自签名面板的 64 位 SHA-256 指纹
   --no-tls                           明文，仅用于隔离测试
   --code 节点编号 | --deb             选择面板下发的 Linux 节点或 Debian 服务
   --dir /完整路径                     普通用户独立客户端，默认 ~/GOSTC-Client
@@ -432,6 +434,10 @@ inspect_host() {
     [[ -d /etc/gostc && ! -L /etc/gostc && -x /usr/bin/gostcctl ]] || fail '请检查已安装的配置和管理命令'
     if exists /var/lib/gostc-panel/data/RECOVERY_PAUSED; then fail '恢复副本尚未解除暂停，请先核账'; fi
     paths=(etc/gostc usr/bin/gostcctl usr/lib/gostc usr/share/gostc)
+    if exists "$node_cert"; then
+        [[ -f "$node_cert" && ! -L "$node_cert" ]] || fail '节点面板证书文件异常'
+        paths+=("${node_cert#/}")
+    fi
     for role in "${roles[@]}"; do
         dir="/var/lib/gostc-$role"
         if exists "$dir"; then
@@ -568,7 +574,7 @@ verify_stopped_state() {
     # GNU tar compares archived bytes, metadata and symlinks but ignores
     # new files. The NUL-delimited inventory above catches additions too.
     for item in "${paths[@]}"; do
-        if [[ "$item" == var/lib/gostc-* ]]; then data+=("$item"); fi
+        if [[ "$item" == var/lib/gostc-* || "$item" == "${node_cert#/}" ]]; then data+=("$item"); fi
     done
     if (( ${#data[@]} )); then
         tar --acls --xattrs --numeric-owner -df "$snapshot/state.tar" -C / -- "${data[@]}" \
@@ -666,6 +672,8 @@ parse_agent() {
     layout=auto
     address=''
     key_source=''
+    panel_pin=''
+    cert_staged=no
     tls=true
     selected=''
     client_dir=''
@@ -681,6 +689,9 @@ parse_agent() {
                 tls=false ;;
             --key-file) [[ -z "$key_source" && "${2:-}" == /* ]] || fail '请指定一次密钥文件的绝对路径'
                 key_source=$2; shift ;;
+            --panel-sha256) [[ -z "$panel_pin" && "${2:-}" =~ ^[a-fA-F0-9]{64}$ ]] ||
+                    fail '请提供一次面板证书 SHA-256 指纹，须为 64 位十六进制'
+                panel_pin=$2; shift ;;
             --deb) [[ "$layout" == auto ]] || fail '部署方式冲突'
                 layout=deb ;;
             --dir) [[ "$layout" == auto && "$agent" == client && "${2:-}" == /* ]] || fail '请指定独立客户端的绝对路径'
@@ -705,7 +716,10 @@ parse_agent() {
         if [[ "$agent" == node && "$layout" == auto ]]; then detect_managed_node; fi
         if [[ "$layout" == auto ]]; then layout=deb; fi
     fi
-    if [[ -n "$address$key_source" || "$tls" == false ]]; then
+    if [[ -n "$panel_pin" && ( "$agent" != node || "$tls" != true ) ]]; then
+        fail '--panel-sha256 仅适用于启用 TLS 的 Debian 节点'
+    fi
+    if [[ -n "$address$key_source$panel_pin" || "$tls" == false ]]; then
         [[ "$layout" == deb && ( "$mode" == auto || "$mode" == install ) ]] ||
             fail '地址、TLS 和密钥选项仅用于首次安装 Debian 服务'
     fi
@@ -784,7 +798,7 @@ prepare_service() {
     if [[ -n "$old" ]]; then
         safe_env
         if exists "$agent_key"; then
-            [[ "$mode" != install && -z "$address$key_source" && "$tls" == true ]] ||
+            [[ "$mode" != install && -z "$address$key_source$panel_pin" && "$tls" == true ]] ||
                 fail '角色已经配置，不会重新录入地址或密钥。升级时请去掉新装参数'
             private_key "$agent_key"
             /usr/bin/gostcctl check "$agent"
@@ -804,6 +818,51 @@ prepare_service() {
     fi
 }
 
+# Only a local, verified panel identity or an independently supplied fingerprint
+# can authorize an extra leaf. The certificate probe never sends the node key.
+prepare_panel_certificate() {
+    local details host="${address%:*}" verify=-verify_hostname status
+    if [[ -z "$panel_pin" && -s "$panel_identity" && ! -L "$panel_identity" ]]; then
+        if details=$(/usr/bin/gostcctl address 2>/dev/null) &&
+           [[ "$details" == *'本机自签名证书'* && "$details" == *" https://$address/login" ]]; then
+            panel_pin=$(printf '%s\n' "$details" | awk '/^HTTPS .* SHA-256 / {print $NF}')
+            [[ "$panel_pin" =~ ^[a-fA-F0-9]{64}$ ]] || fail '无法核对同机面板指纹，请检查 gostcctl address'
+        fi
+    fi
+    # For a remote panel, ask for an out-of-band fingerprint only when the
+    # normal HTTPS trust check fails. Never offer the peer's own value as a default.
+    if [[ -z "$panel_pin" ]]; then
+        if curl -qfgs --connect-timeout 5 --max-time 10 -o /dev/null "https://$address/login"; then
+            return 0
+        else
+            status=$?
+        fi
+        if [[ "$status" == 60 ]]; then
+            note '系统未能验证面板证书。自签名入口请在面板主机运行 gostcctl address。'
+            [[ -t 0 && -z "$key_source" ]] ||
+                fail '请检查证书链，或用 --panel-sha256 指定独立核对的自签名证书指纹'
+            IFS= read -r -p '请输入独立核对的 HTTPS 证书 SHA-256 指纹，回车取消 > ' panel_pin ||
+                fail '未读取到面板证书指纹'
+            [[ "$panel_pin" =~ ^[a-fA-F0-9]{64}$ ]] || fail '请核对面板地址、证书有效期或 64 位指纹'
+        fi
+    fi
+    [[ -n "$panel_pin" ]] || return 0
+    if exists "$node_cert"; then fail "已有 $node_cert，请先核对原节点证书，未覆盖"; fi
+    command -v openssl >/dev/null && command -v timeout >/dev/null || fail '核对面板指纹需要 openssl 和 coreutils'
+    if [[ "$host" == \[*\] || "$host" =~ ^[0-9.]+$ ]]; then
+        host=${host#\[}; host=${host%\]}
+        verify=-verify_ip
+    fi
+    timeout 10 openssl s_client -connect "$address" -showcerts </dev/null 2>/dev/null |
+        openssl x509 -out panel.crt 2>/dev/null || fail '未能取得面板证书，请检查 HTTPS 地址和端口'
+    openssl x509 -in panel.crt -outform DER -out panel.der
+    printf '%s  panel.der\n' "$panel_pin" | check_hash || fail '面板证书指纹不匹配，未写入密钥或信任证书'
+    openssl x509 -in panel.crt -noout -ext basicConstraints | grep -Fq 'CA:FALSE' &&
+        openssl verify -trusted panel.crt -check_ss_sig -purpose sslserver "$verify" "$host" panel.crt >/dev/null ||
+        fail '请核对自签名面板证书的用途、主机名和有效期'
+    note "已核实 HTTPS 面板证书 SHA-256 $panel_pin，仅供节点服务使用"
+}
+
 collect_settings() {
     local value
     if [[ -z "$address" ]]; then
@@ -813,9 +872,11 @@ collect_settings() {
     valid_address "$address" || fail '请输入有效的 主机:端口 或 [IPv6]:端口，不能包含路径、协议或密码'
     note "初始化 $agent，连接 $address，TLS=$tls"
     if [[ "$tls" == false ]]; then note '明文连接仅用于隔离测试，公网请使用可信 TLS'; fi
+    if [[ "$agent" == node && "$tls" == true ]]; then prepare_panel_certificate; fi
     if [[ -n "$key_source" ]]; then
         private_key "$key_source"
-        cat -- "$key_source" >private.key
+        # Match the single trailing newline written by gostcctl and the panel.
+        printf '%s\n' "$(<"$key_source")" >private.key
     else
         [[ -t 0 ]] || fail '非交互模式须使用 --key-file /绝对路径'
         IFS= read -r -s -p "请核实地址后输入 $agent 密钥（不回显）> " value || fail '未读取到密钥'
@@ -824,6 +885,14 @@ collect_settings() {
         unset value
     fi
     private_key private.key
+    if [[ "$agent" == node ]]; then
+        local existing
+        for existing in /opt/gostc-node-*/node.key; do
+            if [[ -f "$existing" && ! -L "$existing" ]] && cmp -s private.key "$existing"; then
+                fail '同一节点已由面板下发，请使用 --code 编号 升级，避免重复启动'
+            fi
+        done
+    fi
 }
 
 stable_service() {
@@ -845,8 +914,20 @@ provision_service() {
         {print}
     ' "$service_stage/original" > "$service_stage/updated"
     cmp -s "$env_file" "$service_stage/original" || fail '配置在安装期间已更改'
+    if [[ -n "$panel_pin" ]]; then
+        # /etc/gostc is private to root. Publish only the verified leaf outside
+        # the system CA directory so the unprivileged service can read it.
+        if grep -Eq '^[[:space:]]*SSL_CERT_FILE[[:space:]]*=' "$env_file"; then
+            fail '已配置自定义 SSL_CERT_FILE，请核实原信任设置，未覆盖'
+        fi
+        printf 'SSL_CERT_FILE=%s\n' "$node_cert" >>"$service_stage/updated"
+        (set -C; cat panel.crt >"$node_cert") || fail "无法保存面板证书，未覆盖 $node_cert"
+        cert_staged=yes
+        chmod 0644 "$node_cert"
+    fi
     /usr/bin/gostcctl init "$agent" --file "$tmp/private.key"
     mv -fT "$service_stage/updated" "$env_file"
+    cert_staged=no
     /usr/bin/gostcctl check "$agent"
     if ! /usr/bin/gostcctl enable "$agent" || ! stable_service "$agent_unit"; then
         systemctl disable --now "$agent_unit" || note '请检查服务状态'
@@ -856,6 +937,9 @@ provision_service() {
 }
 
 cleanup_agent() {
+    if [[ "$cert_staged" == yes ]] && ! grep -Fxq "SSL_CERT_FILE=$node_cert" "$env_file"; then
+        rm -f -- "$node_cert"
+    fi
     if [[ -n "$service_stage" ]]; then rm -rf -- "$service_stage"; fi
     if [[ -n "$managed_tmp" ]]; then cleanup_managed; fi
     if [[ -n "$portable_tmp" ]]; then cleanup_portable; fi
@@ -932,7 +1016,14 @@ managed_node() {
            -z "$(systemctl show --value -p User "$node_name")" ]]; then
         fail '该节点不是面板的标准单元或存在服务覆盖项，请先核对部署方式'
     fi
-    sha256sum "$node_dir/node.key" "$node_unit" >identity.sha256
+    local -a identity=("$node_dir/node.key" "$node_unit")
+    if grep -Fxq "Environment=SSL_CERT_FILE=$node_dir/panel.crt" "$node_unit"; then
+        [[ -s "$node_dir/panel.crt" && -f "$node_dir/panel.crt" && ! -L "$node_dir/panel.crt" &&
+           "$(stat -c %u:%a:%h "$node_dir/panel.crt")" == 0:600:1 ]] ||
+            fail '面板证书缺失或属性异常，请核对节点证书后再升级'
+        identity+=("$node_dir/panel.crt")
+    fi
+    sha256sum "${identity[@]}" >identity.sha256
     latest_release
     check_previous_tag "$node_mark"
     app="gostc-linux-$arch.gz"
@@ -969,10 +1060,10 @@ managed_node() {
     [[ ! -L "$backups" && -d "$backups" && "$(stat -c %u:%a "$backups")" == 0:700 ]] ||
         fail '备份目录须归 root 所有且权限为 700'
     snapshot=$(mktemp -d "$backups/$node_name-XXXXXXXX")
-    cp -p "$node_dir/gostc" "$node_dir/node.key" "$node_unit" "$snapshot/"
+    cp -p "$node_dir/gostc" "${identity[@]}" "$snapshot/"
     if exists "$node_mark"; then cp -p "$node_mark" "$snapshot/release"; fi
     printf '%s\n' "$state" >"$snapshot/state"
-    (cd "$snapshot"; sha256sum gostc node.key "$node_name.service" state >SHA256SUMS; sha256sum -c --status SHA256SUMS)
+    (cd "$snapshot"; sha256sum gostc "${identity[@]##*/}" state >SHA256SUMS; sha256sum -c --status SHA256SUMS)
     note "仅更新 $node_name，程序、密钥和单元备份位于 $snapshot"
     managed_phase=prepare
     managed_active=$state
@@ -1261,7 +1352,7 @@ main() {
 }
 main "$@"
 GOSTC_PAYLOAD
-expected='98e5cffdefa5c808da16e66b6f0818b32d6e98e43924b957f7028f9735a1264a'
+expected='291725a709637c98ca97131fab3d3674b2d1975571524d04028dfd1f6397369f'
 if command -v sha256sum >/dev/null; then
     printf '%s  deploy.sh\n' "$expected" | sha256sum --check --status -
 else

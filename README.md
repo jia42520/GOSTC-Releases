@@ -1,12 +1,14 @@
-# GOSTC 下载中心 · 修订版 15
+# GOSTC 下载中心 · 修订版 16
 
-**[一键复制部署命令](https://jia42520.github.io/GOSTC-Releases/r15/)** · [Markdown 命令清单](https://github.com/jia42520/GOSTC-Releases/blob/main/docs/r15/commands.md) · [R15 发行版](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261231-15) · [SHA-256 校验清单](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/SHA256SUMS.txt)
+**[一键复制部署命令](https://jia42520.github.io/GOSTC-Releases/r16/)** · [Markdown 命令清单](https://github.com/jia42520/GOSTC-Releases/blob/main/docs/r16/commands.md) · [R16 发行版](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261231-16) · [SHA-256 校验清单](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/SHA256SUMS.txt)
 
-[面板安装与恢复](INSTALL.md) · [节点和客户端指南](DEVICES.md) · [下载离线 HTML](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/GOSTC-r15-deploy-commands.html) · [下载 Markdown](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/GOSTC-r15-deploy-commands.md)
+[面板安装与恢复](INSTALL.md) · [节点和客户端指南](DEVICES.md) · [下载离线 HTML](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/GOSTC-r16-deploy-commands.html) · [下载 Markdown](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/GOSTC-r16-deploy-commands.md)
 
-所有附件均可免登录下载。普通用户请选[客户端](#客户端与平台包)。管理员可从部署命令页选择角色和操作。常规在线命令会获取执行时的最新稳定版，固定 R15 请使用本页的版本链接。Debian 13 包版本为 `2.0.11+6b.20261231-15`。
+所有附件均可免登录下载。普通用户请选[客户端](#客户端与平台包)。管理员可从部署命令页选择角色和操作。常规在线命令会获取执行时的最新稳定版，固定 R16 请使用本页的版本链接。Debian 13 包版本为 `2.0.11+6b.20261231-16`。
 
-**本版更新**　Debian 13 在线安装和升级自动为公网 IP 申请并续签 Let’s Encrypt 证书，无需域名。已有公网自签名证书会在普通升级时自动迁移。本机模式可选[升级并开启公网 HTTPS](https://jia42520.github.io/GOSTC-Releases/r15/#upgrade-public)。[检查证书与续签计划](https://jia42520.github.io/GOSTC-Releases/r15/#certificate) · [带 SHA-256 校验的备用命令](https://jia42520.github.io/GOSTC-Releases/r15/verified.html)。
+**本版更新**　面板的 SSH 自动安装和一次性命令均支持内置自签名证书，信任设置仅用于对应节点。修复重复安装、失败回滚和旧版回环地址问题。Debian 节点新装支持 `--panel-sha256`。详见[节点安装和证书核对](DEVICES.md#自签名面板的节点安装)。
+
+**公网证书**　Debian 13 在线安装和升级自动为公网 IP 申请并续签 Let’s Encrypt 证书，无需域名。已有公网自签名证书会在普通升级时自动迁移。本机模式可选[升级并开启公网 HTTPS](https://jia42520.github.io/GOSTC-Releases/r16/#upgrade-public)。[检查证书与续签计划](https://jia42520.github.io/GOSTC-Releases/r16/#certificate) · [带 SHA-256 校验的备用命令](https://jia42520.github.io/GOSTC-Releases/r16/verified.html)。
 
 **验证条件**　面板 IP 的 TCP 80 或 443 至少有一个可由公网直接访问，并允许 HTTPS 出站。面板管理端口仅向可信来源开放。申请证书前请阅读并同意[订户协议](https://letsencrypt.org/repository/)。
 
@@ -42,9 +44,9 @@ Intel 和 AMD 64 位处理器选 x64（amd64），Apple 芯片和其他 64 位 A
 
 | 系统 | 客户端 x64 | 客户端 ARM64 | 平台包 x64 | 平台包 ARM64 |
 |---|---|---|---|---|
-| Windows | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-client-6b-windows-amd64.zip) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-client-6b-windows-arm64.zip) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-6b-windows-amd64.zip) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-6b-windows-arm64.zip) |
-| macOS | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-client-6b-darwin-amd64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-client-6b-darwin-arm64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-6b-darwin-amd64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-6b-darwin-arm64.tar.gz) |
-| Linux | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-client-6b-linux-amd64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-client-6b-linux-arm64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-6b-linux-amd64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-6b-linux-arm64.tar.gz) |
+| Windows | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-client-6b-windows-amd64.zip) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-client-6b-windows-arm64.zip) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-6b-windows-amd64.zip) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-6b-windows-arm64.zip) |
+| macOS | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-client-6b-darwin-amd64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-client-6b-darwin-arm64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-6b-darwin-amd64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-6b-darwin-arm64.tar.gz) |
+| Linux | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-client-6b-linux-amd64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-client-6b-linux-arm64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-6b-linux-amd64.tar.gz) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-6b-linux-arm64.tar.gz) |
 
 校验后完整解压，在面板「客户端」中新增设备，打开「查看连接方式」。Linux 和 macOS 用户在解压目录中运行 `./connect.sh`，Windows 用户在 PowerShell 中运行 `.\connect.ps1`。按提示输入面板地址和设备密钥，回到面板确认在线。请勿分享个人密钥或使用过的程序目录。
 
@@ -76,10 +78,10 @@ g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com
 
 | 架构 | 安装器 | 离线向导 | 离线 ZIP | 软件包 |
 |---|---|---|---|---|
-| amd64 | [ELF](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-debian13-amd64) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-debian13-amd64.sha256) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-wizard-debian13-amd64.tar.gz) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-wizard-debian13-amd64.tar.gz.sha256) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/GOSTC-6B-Debian13-amd64.zip) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/GOSTC-6B-Debian13-amd64.zip.sha256) | [DEB](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-6b-debian13-amd64.deb) |
-| arm64 | [ELF](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-debian13-arm64) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-debian13-arm64.sha256) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-wizard-debian13-arm64.tar.gz) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-wizard-debian13-arm64.tar.gz.sha256) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/GOSTC-6B-Debian13-arm64.zip) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/GOSTC-6B-Debian13-arm64.zip.sha256) | [DEB](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-6b-debian13-arm64.deb) |
+| amd64 | [ELF](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-debian13-amd64) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-debian13-amd64.sha256) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-wizard-debian13-amd64.tar.gz) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-wizard-debian13-amd64.tar.gz.sha256) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/GOSTC-6B-Debian13-amd64.zip) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/GOSTC-6B-Debian13-amd64.zip.sha256) | [DEB](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-6b-debian13-amd64.deb) |
+| arm64 | [ELF](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-debian13-arm64) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-debian13-arm64.sha256) | [TAR.GZ](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-wizard-debian13-arm64.tar.gz) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-wizard-debian13-arm64.tar.gz.sha256) | [ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/GOSTC-6B-Debian13-arm64.zip) · [校验](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/GOSTC-6B-Debian13-arm64.zip.sha256) | [DEB](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-6b-debian13-arm64.deb) |
 
-[下载脚本](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/install.sh) · [脚本校验文件](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/install.sh.sha256)。离线安装请选择一种压缩格式，核对校验值后解压，在解压目录内运行 `sudo sh install.sh --offline`。单独安装 DEB 不会自动启动浏览器向导。已有程序目录或服务时请先运行 `sudo gostcctl doctor`。
+[下载脚本](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/install.sh) · [脚本校验文件](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/install.sh.sha256)。离线安装请选择一种压缩格式，核对校验值后解压，在解压目录内运行 `sudo sh install.sh --offline`。单独安装 DEB 不会自动启动浏览器向导。已有程序目录或服务时请先运行 `sudo gostcctl doctor`。
 
 离线安装前请先配置好 `systemd`、`ca-certificates`、`util-linux` 和 `procps`。指定 `--offline` 后，如有缺项，脚本会列出缺项并退出，不会调用 APT。
 
@@ -99,7 +101,7 @@ g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com
 
 普通升级只更新本机由 `gostc-6b` 软件包管理的角色。同版本跳过安装和重启，较新版本拒绝降级。升级会先校验下载，再停止原来运行的服务，在 `/var/backups/gostc/` 创建并核验快照，安装后按原状态启动。核对登录、账单、节点连接与流量后再开放业务。详见[升级、快照与故障处理](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md)。
 
-**[已安装面板一键升级并开启公网 HTTPS](https://jia42520.github.io/GOSTC-Releases/r15/#upgrade-public)**　已创建管理员且希望使用公网 IP 登录时，在 Debian 13 面板主机以 root 执行下方命令。与上方普通升级任选其一。
+**[已安装面板一键升级并开启公网 HTTPS](https://jia42520.github.io/GOSTC-Releases/r16/#upgrade-public)**　已创建管理员且希望使用公网 IP 登录时，在 Debian 13 面板主机以 root 执行下方命令。与上方普通升级任选其一。
 
 ```bash
 g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- upgrade --access auto
@@ -122,13 +124,13 @@ sha256sum -c "$app.sha256" && chmod 700 "$app" && "./$app" check && sudo "./$app
 
 ## 节点包
 
-[Linux amd64](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-linux-amd64.gz) · [Linux arm64](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/gostc-linux-arm64.gz) · [双架构 ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/node-packages.zip)
+[Linux amd64](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-linux-amd64.gz) · [Linux arm64](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/gostc-linux-arm64.gz) · [双架构 ZIP](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/node-packages.zip)
 
 Debian 13 面板已随包提供两种 Linux 节点程序。一键安装节点时无需再下载。手动分发时将双架构 ZIP 解压得到 `node-packages` 目录，保留两个文件的 `.gz` 扩展名。节点密钥由自己的面板签发，与下载无关。
 
 ## 校验与安全
 
-将压缩包与 [校验清单](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-15/SHA256SUMS.txt) 放在同一目录。按实际文件名核对对应行，示例如下。
+将压缩包与 [校验清单](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-16/SHA256SUMS.txt) 放在同一目录。按实际文件名核对对应行，示例如下。
 
 ```sh
 # Debian / Linux
