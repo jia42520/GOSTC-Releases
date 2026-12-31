@@ -1,12 +1,12 @@
 # GOSTC 下载中心 · 修订版 14
 
-**[一键复制部署命令](https://jia42520.github.io/GOSTC-Releases/r14/)** · [Markdown 命令清单](https://github.com/jia42520/GOSTC-Releases/blob/v2.0.11-6b.20261231-14/docs/r14/commands.md) · [R14 发行版](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261231-14) · [SHA-256 校验清单](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-14/SHA256SUMS.txt)
+**[一键复制部署命令](https://jia42520.github.io/GOSTC-Releases/r14/)** · [Markdown 命令清单](https://github.com/jia42520/GOSTC-Releases/blob/main/docs/r14/commands.md) · [R14 发行版](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261231-14) · [SHA-256 校验清单](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-14/SHA256SUMS.txt)
 
-[面板安装与恢复](INSTALL.md) · [节点和客户端指南](DEVICES.md) · [离线 HTML](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-14/GOSTC-r14-deploy-commands.html) · [离线 Markdown](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-14/GOSTC-r14-deploy-commands.md)
+[面板安装与恢复](INSTALL.md) · [节点和客户端指南](DEVICES.md) · [下载新版离线 HTML](https://jia42520.github.io/GOSTC-Releases/r14/#download) · [R14 首发 HTML](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-14/GOSTC-r14-deploy-commands.html) · [R14 首发 Markdown](https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-14/GOSTC-r14-deploy-commands.md)
 
 所有附件均可免登录下载。普通用户请选[客户端](#客户端与平台包)。管理员可从部署命令页选择角色和操作。常规在线命令会获取执行时的最新稳定版，固定 R14 请使用本页的版本链接。Debian 13 包版本为 `2.0.11+6b.20261231-14`。
 
-**本版更新**　面板新装自动识别公网 IP，使用 HTTPS 完成安装和登录。原 18080 端口的 R13 空向导可按[面板安装步骤](#debian-13-一键安装)继续。已有部署升级后保留原监听方式。复制页提供 21 条常用命令，另有[带摘要和备用下载的命令](https://jia42520.github.io/GOSTC-Releases/r14/verified.html)。
+**本版更新**　面板新装自动识别公网 IP，使用 HTTPS 完成安装和登录。原 18080 端口的 R13 空向导可按[面板安装步骤](#debian-13-一键安装)继续。普通升级保留原访问方式。已创建管理员的面板可选[升级并开启公网 HTTPS](https://jia42520.github.io/GOSTC-Releases/r14/#upgrade-public)。复制页提供 22 条常用命令，另有[带摘要和备用下载的命令](https://jia42520.github.io/GOSTC-Releases/r14/verified.html)。
 
 **升级前**　请停写、等待流量补报并备份数据库、配置、密钥和节点计量目录。先升级面板，再升级节点和客户端。旧账号首次通过密码登录及已启用的二步验证后，系统会更新密码存储格式。回退时请同时恢复旧程序和升级前的配套备份。详见[升级与恢复](INSTALL.md)。
 
@@ -94,6 +94,14 @@ g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com
 ```
 
 仅升级本机由 `gostc-6b` 软件包管理的角色。同版本跳过安装和重启，较新版本拒绝降级。升级会先校验下载，再停止原来运行的服务，在 `/var/backups/gostc/` 创建并核验快照，安装后按原状态启动。核对登录、账单、节点连接与流量后再开放业务。详见[升级、快照与故障处理](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md)。
+
+**[已安装面板一键升级并开启公网 HTTPS](https://jia42520.github.io/GOSTC-Releases/r14/#upgrade-public)**　已创建管理员且希望使用公网 IP 登录时，在 Debian 13 面板主机以 root 执行下方命令。与上方普通升级任选其一。
+
+```bash
+g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- upgrade --access auto
+```
+
+即使已是最新版本，也会检查公网入口。首次开启时自动识别公网 IP，保留原端口和本机 HTTP，并启动面板。已有可用公网入口时沿用原证书。用 `sudo gostcctl address` 核对登录地址和证书 SHA-256 指纹。请仅向可信来源放行原端口，安全组、防火墙和 NAT 映射需自行配置。遇到 `tls: unknown certificate` 时请参阅[证书核对步骤](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md#浏览器提示证书不受信任)。
 
 ### 手动升级固定版本
 

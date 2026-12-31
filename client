@@ -34,6 +34,11 @@ tmp=''
 stored=''
 port=''
 access=''
+panel_data=/var/lib/gostc-panel/data
+panel_identity=$panel_data/panel-https.json
+previous_identity=$panel_identity.before-access
+panel_before=''
+identity_change=none
 old=''
 tag=''
 fail() { printf 'GOSTC · %s\n' "$*" >&2; exit 1; }
@@ -49,6 +54,7 @@ GOSTC 6B / Debian 13 / amd64、arm64
   未初始化的 R13 面板可显式指定 --access auto，保留原端口继续安装。
   bash go check                     校验最新稳定版和系统依赖
   bash go upgrade                   仅升级已有 gostc-6b 软件包
+  bash go upgrade --access auto     升级已初始化面板，沿用原端口开启公网 HTTPS
   bash go node|client [install|upgrade|check] [选项]
   sudo gostc-update [node|client]     只升级，预检用 --check
   --addr 主机:端口 --key-file /root/private.key  服务新装，默认 TLS
@@ -228,6 +234,7 @@ choose_release() {
             done
         else
             [[ -n "$old" ]] || fail '未找到已安装的 gostc-6b，不能升级。全新部署请使用 install'
+            if [[ "$access" == auto ]]; then check_access_host; fi
         fi
     fi
     latest_release
@@ -243,7 +250,11 @@ choose_release() {
     if [[ -n "$old" && "$mode" == upgrade ]]; then
         if dpkg --compare-versions "$old" gt "$target"; then fail '本机版本更高，拒绝降级'; fi
         if dpkg --compare-versions "$old" eq "$target"; then
-            if [[ "$adding" == yes ]]; then
+            if [[ "$access" == auto ]]; then
+                same=yes
+                note '软件包已是最新，继续检查公网 HTTPS 入口'
+                return
+            elif [[ "$adding" == yes ]]; then
                 same=yes
                 note "软件包已是最新，仅配置 $agent，不重启其他服务"
                 return
@@ -287,6 +298,107 @@ save_command() {
 # EnvironmentFile as root. Unusual layouts need their own backup procedure.
 setting() {
     sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$2"
+}
+
+check_access_host() {
+    local addr port_number
+    [[ -d "$panel_data" && ! -L /var/lib/gostc-panel && ! -L "$panel_data" &&
+       -s "$panel_data/config.yaml" && ! -L "$panel_data/config.yaml" ]] ||
+        fail '需要已初始化的面板。节点、客户端和未完成的安装不能使用公网升级命令'
+    if exists "$panel_data/RECOVERY_PAUSED"; then fail '恢复副本不启用公网入口'; fi
+    if exists "$previous_identity"; then fail '存在未完成的入口切换，请先核实 panel-https.json.before-access'; fi
+    if exists "$panel_identity"; then
+        [[ -f "$panel_identity" && ! -L "$panel_identity" ]] || fail '面板 HTTPS 文件异常'
+    fi
+    [[ -f /etc/gostc/panel.env && ! -L /etc/gostc && ! -L /etc/gostc/panel.env ]] ||
+        fail '请检查面板环境配置'
+    # gostcctl reads the exact assignment, without whitespace around '='.
+    addr=$(setting GOSTC_ADMIN_ADDR /etc/gostc/panel.env)
+    grep -qxF "GOSTC_ADMIN_ADDR=$addr" /etc/gostc/panel.env ||
+        fail '请在 panel.env 保留一行 GOSTC_ADMIN_ADDR=127.0.0.1:端口'
+    [[ "$addr" =~ ^127\.0\.0\.1:([1-9][0-9]{3,4})$ ]] ||
+        fail '公网 HTTPS 需要原 HTTP 监听为 127.0.0.1:端口，未改动自定义监听'
+    port_number=${BASH_REMATCH[1]}
+    (( port_number >= 1024 && port_number <= 65535 )) || fail '面板原端口超出范围'
+    panel_addr=$addr
+    panel_before=$(systemctl show --value -p ActiveState gostc-panel.service)
+    [[ "$panel_before" == active || "$panel_before" == inactive ]] ||
+        fail "面板状态为 $panel_before，请先检查服务"
+    /usr/bin/gostcctl check panel >/dev/null
+}
+
+# Only reuse a working public endpoint. A successful `address` can also
+# describe a local HTTP listener or an explicitly selected private LAN IP.
+public_address() {
+    local details host
+    [[ -s "$panel_identity" && ! -L "$panel_identity" ]] || return 1
+    details=$(/usr/bin/gostcctl address) || return 1
+    [[ "$details" =~ https://([0-9.]+|\[[0-9a-f:]+\]):([0-9]+)/login ]] || return 1
+    [[ "${BASH_REMATCH[2]}" == "${panel_addr##*:}" ]] || return 1
+    host=${BASH_REMATCH[1]}
+    case "$host" in
+        10.*|127.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|192.168.*|100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) return 1 ;;
+        0.*|192.0.0.*|192.0.2.*|192.88.99.*|198.1[89].*|198.51.100.*|203.0.113.*|24[0-9].*|25[0-5].*) return 1 ;;
+        \[2001:db8:*|\[2001:2::*|\[2001:2:0:*|\[3fff::*|\[3fff:?:*|\[3fff:??:*|\[3fff:???:*) return 1 ;;
+        \[[23]*|[0-9]*) ;;
+        *) return 1 ;;
+    esac
+    printf '%s\n' "$details"
+}
+
+# This phase starts only after the normal package and snapshot checks have
+# succeeded. The installed tool writes a new identity by atomic rename.
+enable_public_panel() {
+    [[ "$(package_state)" == "installed $target $arch install ok" ]] || fail '软件包状态发生变化，未切换面板入口'
+    flock -n /run/gostc-install.lock true || fail '已有离线安装任务正在执行'
+    check_access_host
+    phase=access
+    if [[ "$panel_before" == inactive ]] && exists "$panel_identity"; then
+        /usr/bin/gostcctl start panel
+    fi
+    if public_address; then
+        phase=complete
+        note '已核对公网 HTTPS 入口，沿用现有证书和端口'
+        note '浏览器提示证书不受信任时，请比对上方 SHA-256 指纹。无法确认时使用 SSH 转发'
+        return
+    fi
+    note '正在切换面板访问方式，HTTP 仍只监听本机'
+    if [[ "$panel_before" == active ]] || exists "$panel_identity"; then
+        /usr/bin/gostcctl stop panel
+    fi
+    if exists "$panel_identity"; then
+        runuser -u gostc-panel -- ln -T -- "$panel_identity" "$previous_identity"
+        identity_change=replace
+    else
+        identity_change=create
+    fi
+    /usr/bin/gostcctl access auto >/dev/null
+    /usr/bin/gostcctl start panel
+    public_address || fail 'HTTPS 登录页或证书未通过检查'
+    phase=complete
+    if [[ "$identity_change" == replace ]]; then
+        runuser -u gostc-panel -- rm -- "$previous_identity"
+    fi
+    note "请在浏览器核对上方 SHA-256 指纹。仅向可信来源放行 TCP ${panel_addr##*:}。若有 NAT，请配置同端口映射"
+}
+
+restore_panel_access() {
+    note '公网入口切换未完成，正在恢复原访问配置和面板运行状态'
+    if [[ "$identity_change" != none ]]; then
+        systemctl stop gostc-panel.service || return 1
+        if [[ "$identity_change" == create ]]; then
+            if exists "$panel_identity"; then /usr/bin/gostcctl access local >/dev/null || return 1; fi
+        elif [[ "$panel_identity" -ef "$previous_identity" ]]; then
+            runuser -u gostc-panel -- rm -- "$previous_identity" || return 1
+        else
+            runuser -u gostc-panel -- mv -fT -- "$previous_identity" "$panel_identity" || return 1
+        fi
+    fi
+    if [[ "$panel_before" == active ]]; then
+        systemctl start gostc-panel.service && systemctl is-active --quiet gostc-panel.service
+    else
+        systemctl stop gostc-panel.service
+    fi
 }
 
 panel_probe() {
@@ -503,7 +615,14 @@ cleanup() {
     trap '' INT TERM HUP
     set +e
     if [[ -n "$agent" ]]; then cleanup_agent; fi
-    if [[ "$phase" == stopping ]]; then
+    if [[ "$phase" == access ]]; then
+        if (( rc == 0 )); then rc=1; fi
+        if restore_panel_access; then
+            note '已恢复原入口和服务状态，未回退已完成的软件包升级'
+        else
+            note '自动恢复失败，请检查 gostcctl doctor 和原入口配置'
+        fi
+    elif [[ "$phase" == stopping ]]; then
         if (( rc == 0 )); then rc=1; fi
         note '升级在替换程序前中断，正在恢复原服务'
         rm -f -- "$snapshot/state.tar.part"
@@ -1069,7 +1188,11 @@ main() {
             shift 2
         done
     fi
-    if (( $# )); then usage >&2; fail '参数错误。仅新装或续装面板时可指定端口和访问方式'; fi
+    if [[ "$mode" == upgrade && -z "$agent" && $# == 2 && "$1" == --access && "$2" == auto ]]; then
+        access=auto
+        shift 2
+    fi
+    if (( $# )); then usage >&2; fail '参数错误。升级面板只支持可选的 --access auto，沿用原端口'; fi
     command -v curl >/dev/null || fail '请先安装 curl 和 ca-certificates'
     self=$(cd "$(dirname -- "$0")" && printf '%s/%s' "$PWD" "${0##*/}")
     [[ -f "$self" ]] || fail '请通过正式入口或保存后的脚本运行'
@@ -1103,7 +1226,9 @@ main() {
     if [[ "$same" == no ]]; then get_installer; fi
     case "$mode" in
         check) note '预检完成，未安装软件、备份或重启服务'; return ;;
-        upgrade) if [[ "$same" == no ]]; then upgrade_host; fi ;;
+        upgrade)
+            if [[ "$same" == no ]]; then upgrade_host; fi
+            if [[ "$access" == auto ]]; then enable_public_panel; fi ;;
         install)
             if [[ -n "$agent" ]]; then
                 [[ -z "$(package_state)" ]] || fail '软件包状态在下载期间发生变化'
@@ -1119,7 +1244,7 @@ main() {
 }
 main "$@"
 GOSTC_PAYLOAD
-expected='395288b6ba345a4b373cb2c0c42e47d7cd32dba1a765a702d3dd99d4c345c7a3'
+expected='3347991f19a34353fc93d114805b16bfe4502ecdd01beee067641d196001d0aa'
 if command -v sha256sum >/dev/null; then
     printf '%s  deploy.sh\n' "$expected" | sha256sum --check --status -
 else
