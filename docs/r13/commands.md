@@ -1,174 +1,167 @@
-# GOSTC 修订版 13 · 部署命令
+# GOSTC 6B 修订版 14 · 安装与升级命令
 
-[修订版 13 下载](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261231-13) · [安装与恢复](https://github.com/jia42520/GOSTC-Releases/blob/v2.0.11-6b.20261231-13/INSTALL.md) · [设备指南](https://github.com/jia42520/GOSTC-Releases/blob/v2.0.11-6b.20261231-13/DEVICES.md)
+[一键复制](https://jia42520.github.io/GOSTC-Releases/r14/) · [带校验的备用命令](https://jia42520.github.io/GOSTC-Releases/r14/verified.html) · [安装指南](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md) · [设备指南](https://github.com/jia42520/GOSTC-Releases/blob/main/DEVICES.md)
 
-- 在对应主机按面板 → 节点 → 客户端的顺序执行。每次只选一个操作。Debian 13 系统服务使用 root 和 Bash，支持 amd64、arm64，需启用 systemd。
-- 常规在线命令会获取运行时的最新稳定版。预检和正式执行各查一次版本。限定版本时，请使用修订版 13 发行包。
-- 若 GitHub Raw 下载失败，常规 Bash 命令会自动改从 GitHub Pages 获取同一份入口脚本。入口通过 SHA-256 校验后才执行。看到 503 后请等命令结束，勿重复启动。
-- 升级前暂停业务写入，等待节点补报完成，另存配置、密钥、面板数据、节点流量目录和隐藏文件。Debian 三个角色共用软件包，升级会短暂停止同机运行的服务。
+在线命令跟随 GitHub 稳定版。按面板、节点、客户端顺序逐台执行。新装支持自动识别公网 IP。升级前停写，等候流量补报并备份数据库、配置、密钥及计量目录。
 
-## 01　面板
+## 管理面板
 
-保持终端开启。按提示通过 SSH 转发访问默认的 127.0.0.1:8080。打开终端打印的完整临时链接创建管理员，链接 20 分钟内有效，请勿外传。远程设备接入前，先配置可信 HTTPS 和 WebSocket 转发。
+Debian 13 · root · Bash
 
-**全新安装**
+新装自动识别公网 IP。核对 IP 和自签名证书的 SHA-256 指纹后，用浏览器打开终端给出的完整 HTTPS 链接，20 分钟内有效。仅向可信来源放行对应 TCP 端口。若 R13 正停在 18080 端口的空向导，先按 Ctrl+C，再运行下方的「指定端口安装或续装」。
 
-```bash
-(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r13/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r13/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" install)
-```
-
-**仅升级**
+**全新安装** · 8080 · 自动识别公网 IP
 
 ```bash
-(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r13/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r13/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" upgrade)
+g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- install
 ```
 
-**仅预检**
+**升级面板** · 保留原配置
 
 ```bash
-(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r13/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r13/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" check)
+g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- upgrade
 ```
 
-## 02　节点
-
-在面板「节点管理」创建节点。新装时输入面板地址，如 panel.example.com:443，省略协议和路径。提示输入密钥时粘贴节点专属密钥，输入不回显。升级沿用原配置。
-
-**全新安装**
+**指定端口安装或续装** · 18080 · 支持未初始化的 R13
 
 ```bash
-(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r13/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r13/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" node install)
+g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- install --port 18080 --access auto
 ```
 
-**仅升级**
+## 节点
+
+Debian 13 · root · Bash
+
+新装前先在面板「节点管理」中创建节点。按提示填写面板主机和端口，例如 `panel.example.com:443`，省略协议和路径。节点密钥只在终端提示时粘贴。节点和客户端需要可信 HTTPS，接入前请配置可信证书或反向代理。
+
+**全新安装** · 后台服务
 
 ```bash
-(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r13/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r13/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" node upgrade)
+g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/node) && bash -c "${g:?}" -- install
 ```
 
-**仅预检**
+**升级节点** · 沿用原密钥
 
 ```bash
-(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r13/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r13/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" node check)
+g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/node) && bash -c "${g:?}" -- upgrade
 ```
 
-## 03　客户端后台服务
+## Linux / macOS 客户端
 
-在面板「客户端」添加设备，从「连接方式」获取该设备的密钥。以 root 运行并按提示输入面板主机和端口、客户端密钥。默认启用 TLS。节点和客户端分别使用各自的密钥。
+Bash
 
-**全新安装**
+Debian 13 上用 root 安装后台服务。Linux 或 macOS 上用普通用户安装独立客户端。先在面板「客户端」添加设备并获取专属密钥，升级独立版前先退出进程。
+
+**全新安装** · 按执行身份选择安装方式
 
 ```bash
-(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r13/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r13/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" client install)
+g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/client) && bash -c "${g:?}" -- install
 ```
 
-**仅升级**
+**升级客户端** · 在原用户下运行
 
 ```bash
-(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r13/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r13/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" client upgrade)
+g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/client) && bash -c "${g:?}" -- upgrade
 ```
 
-**仅预检**
-
-```bash
-(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r13/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r13/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" client check)
-```
-
-## 04　部署后核对
-
-在每台 Debian 主机查看版本，修订版 13 应显示 2.0.11+6b.20261231-13。确认面板可登录、节点和客户端在线，再验证隧道。升级后到「备份与恢复」执行「核对流量」。
-
-**已安装版本**
-
-```bash
-gostcctl version
-```
-
-**服务诊断**
-
-```bash
-gostcctl doctor
-```
-
-**仅缺少依赖时**
-
-```bash
-apt-get update && apt-get install -y bash curl ca-certificates
-```
-
-## Linux 和 macOS 独立客户端
-
-用普通用户运行，默认目录为 ~/GOSTC-Client。升级前先退出原进程，升级后重新连接。手动解压至其他目录的旧版，请先查设备指南。
-
-**全新安装**
-
-```bash
-(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r13/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r13/$h.sh" || exit 1; echo "$h  $f" | if command -v sha256sum >/dev/null; then sha256sum -c -; else shasum -a 256 -c -; fi && bash "$f" client install)
-```
-
-**仅升级**
-
-```bash
-(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r13/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r13/$h.sh" || exit 1; echo "$h  $f" | if command -v sha256sum >/dev/null; then sha256sum -c -; else shasum -a 256 -c -; fi && bash "$f" client upgrade)
-```
-
-**启动连接**
+**启动连接** · 仅限独立客户端
 
 ```bash
 "$HOME/GOSTC-Client/connect.sh"
 ```
 
-## Windows 独立客户端
+## Windows 客户端
 
-在 PowerShell 7.4 或更新版本中以普通用户执行。升级前退出客户端及图形界面。以下命令使用默认安装目录。
+PowerShell 7.4+
 
-**全新安装**
+使用普通用户打开 PowerShell。升级前退出客户端和图形界面。安装或升级完成后，使用「启动连接」命令重新连接。
+
+**全新安装** · 默认用户目录
 
 ```powershell
 & ([scriptblock]::Create((Invoke-RestMethod https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/client.ps1 -MaximumRetryCount 3 -RetryIntervalSec 2 -ConnectionTimeoutSeconds 30))) -Mode install
 ```
 
-**仅升级**
+**升级客户端** · 保留原连接设置
 
 ```powershell
 & ([scriptblock]::Create((Invoke-RestMethod https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/client.ps1 -MaximumRetryCount 3 -RetryIntervalSec 2 -ConnectionTimeoutSeconds 30))) -Mode upgrade
 ```
 
-**启动连接**
+**启动连接** · 独立客户端
 
 ```powershell
 & "$HOME\GOSTC-Client\connect.ps1"
 ```
 
-## 常用补充命令
+## 快捷升级
 
-下列固定版本命令只适用于空白面板主机。指定端口的新装命令和本机升级工具均跟随 GitHub 稳定版。从旧版首次升级时优先选用上方的完整在线升级命令。
+Debian 13 · Bash
 
-**固定修订版 13 新装面板**
+已通过在线入口安装并已有 `gostc-update` 工具时，可以使用以下短命令。找不到命令时，使用上方对应角色的完整在线升级命令。
 
-```bash
-(h=e0fd209f6bd5f134fc32012a90ea71f34b494f08d3145d30b223fbeb21746e7c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/v2.0.11-6b.20261231-13/install.sh" || curl -qfsSm30 -L --proto-redir '=https' --retry 2 --retry-all-errors -o "$f" "https://github.com/jia42520/GOSTC-Releases/releases/download/v2.0.11-6b.20261231-13/install.sh" || exit 1; echo "$h  $f" | sha256sum -c - && sh "$f" --online)
-```
-
-**面板新装用 18080 端口**
-
-```bash
-(h=180efc9ae58447f4c932f6734f8996dcae4bc1782ba011f48925360af29ac58c; f=$(mktemp /var/tmp/gostc.XXXXXXXX) || exit 1; trap 'rm -f "$f"' EXIT; curl -qfsSm30 -o "$f" "https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/docs/r13/$h.sh" || curl -qfsSm30 --retry 2 --retry-all-errors -o "$f" "https://jia42520.github.io/GOSTC-Releases/r13/$h.sh" || exit 1; echo "$h  $f" | sha256sum -c - && bash "$f" install --port 18080)
-```
-
-**本机包升级**
+**面板升级** · 本机软件包
 
 ```bash
 sudo gostc-update
 ```
 
-**本机节点升级**
+**节点升级** · 节点主机
 
 ```bash
 sudo gostc-update node
 ```
 
-**本机客户端升级**
+**客户端升级** · 客户端服务主机
 
 ```bash
 sudo gostc-update client
+```
+
+## 检查与维护
+
+Debian 13 · Bash
+
+安装依赖仅用于缺少工具的系统。重启会中断当前连接，请按需执行，完成后核对登录、设备在线状态和流量。
+
+**安装基础依赖** · 缺少依赖时用 root 执行
+
+```bash
+apt-get update && apt-get install -y bash curl ca-certificates
+```
+
+**检查更新** · 只做预检
+
+```bash
+sudo gostc-update --check
+```
+
+**查看版本** · 当前软件包
+
+```bash
+gostcctl version
+```
+
+**系统诊断** · 检查本机服务
+
+```bash
+sudo gostcctl doctor
+```
+
+**重启面板**
+
+```bash
+sudo gostcctl restart panel
+```
+
+**重启节点**
+
+```bash
+sudo gostcctl restart node
+```
+
+**重启客户端** · 后台服务
+
+```bash
+sudo gostcctl restart client
 ```

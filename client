@@ -33,6 +33,7 @@ snapshot=''
 tmp=''
 stored=''
 port=''
+access=''
 old=''
 tag=''
 fail() { printf 'GOSTC · %s\n' "$*" >&2; exit 1; }
@@ -43,7 +44,9 @@ running() { [[ " $active " == *" $1 "* ]]; }
 usage() {
     cat <<'HELP'
 GOSTC 6B / Debian 13 / amd64、arm64
-  bash go [install] [--port 8080]   全新安装或继续本机向导
+  bash go [install] [--port 8080] [--access auto|local|IP]   新装或续装
+  新装默认自动识别公网 IP 并启用 HTTPS，local 仅在本机或 SSH 转发时访问。
+  未初始化的 R13 面板可显式指定 --access auto，保留原端口继续安装。
   bash go check                     校验最新稳定版和系统依赖
   bash go upgrade                   仅升级已有 gostc-6b 软件包
   bash go node|client [install|upgrade|check] [选项]
@@ -199,8 +202,23 @@ choose_release() {
             (( port >= 1024 && port <= 65535 )) || fail '续装端口无效'
             tag=v${version/+/-}
             version_from_tag
+            if [[ "$version" == 2.0.11+6b.20261231-13 && -n "$access" && "$access" != local ]]; then
+                [[ -n "$old" && ! -e /var/lib/gostc-panel/data && ! -L /var/lib/gostc-panel/data ]] ||
+                    fail '原向导已有数据或未装好，请先用原版续装'
+                latest_release
+                if [[ "$old" != "$version" && "$old" != "$target" ]] ||
+                    ! dpkg --compare-versions "$target" gt "$version"; then
+                    fail '无法确认 R13 未完成安装与稳定版的版本关系'
+                fi
+                note "仅在安装器确认没有数据与其他角色后，才从 R13 续装 $tag，端口 $port"
+                return
+            fi
             [[ "$version" == "$target" && ( -z "$old" || "$old" == "$version" ) ]] ||
                 fail '续装版本与安装记录不一致'
+            if dpkg --compare-versions "$version" le 2.0.11+6b.20261231-13; then
+                [[ -z "$access" || "$access" == local ]] || fail '此历史版本仅支持 SSH 续装'
+                access=''
+            fi
             note "继续原版本 $tag 的向导，端口 $port"
             return
         elif [[ "$mode" == install ]]; then
@@ -1034,14 +1052,24 @@ main() {
         parse_agent "$@"
         shift "$#"
     fi
-    if [[ "$mode" == install && $# == 2 && "$1" == --port ]]; then
-        port=$2
-        if [[ ! "$port" =~ ^[1-9][0-9]{3,4}$ ]] || (( port < 1024 || port > 65535 )); then
-            fail '请选择 1024 到 65535 的端口'
-        fi
-        shift 2
+    if [[ "$mode" == install && -z "$agent" ]]; then
+        while (( $# >= 2 )); do
+            case "$1" in
+                --port)
+                    if [[ -n "$port" || ! "$2" =~ ^[1-9][0-9]{3,4}$ ]] || (( $2 < 1024 || $2 > 65535 )); then
+                        fail '请指定一次 1024 到 65535 的端口'
+                    fi
+                    port=$2 ;;
+                --access)
+                    [[ -z "$access" && ( "$2" == auto || "$2" == local || "$2" =~ ^[a-fA-F0-9.:]+$ ) ]] ||
+                        fail '请指定一次 --access auto、local 或 IP 地址'
+                    access=$2 ;;
+                *) break ;;
+            esac
+            shift 2
+        done
     fi
-    if (( $# )); then usage >&2; fail '参数错误。仅新装或续装时可指定端口'; fi
+    if (( $# )); then usage >&2; fail '参数错误。仅新装或续装面板时可指定端口和访问方式'; fi
     command -v curl >/dev/null || fail '请先安装 curl 和 ca-certificates'
     self=$(cd "$(dirname -- "$0")" && printf '%s/%s' "$PWD" "${0##*/}")
     [[ -f "$self" ]] || fail '请通过正式入口或保存后的脚本运行'
@@ -1081,7 +1109,9 @@ main() {
                 [[ -z "$(package_state)" ]] || fail '软件包状态在下载期间发生变化'
                 "./$app" install </dev/null
             else
-                "./$app" wizard --port "${port:-8080}" </dev/null
+                set -- wizard --port "${port:-8080}"
+                if [[ -n "$access" ]]; then set -- "$@" --access "$access"; fi
+                "./$app" "$@" </dev/null
             fi ;;
     esac
     if [[ "$adding" == yes ]]; then provision_service; fi
@@ -1089,7 +1119,7 @@ main() {
 }
 main "$@"
 GOSTC_PAYLOAD
-expected='9e02650e66ee14ac8c4506d3dde427c709a470ff860a50e9cd59162d7ae7c21c'
+expected='395288b6ba345a4b373cb2c0c42e47d7cd32dba1a765a702d3dd99d4c345c7a3'
 if command -v sha256sum >/dev/null; then
     printf '%s  deploy.sh\n' "$expected" | sha256sum --check --status -
 else
