@@ -1,8 +1,8 @@
 # GOSTC 节点与客户端安装、升级和验收
 
-[复制部署命令](https://jia42520.github.io/GOSTC-Releases/r14/) · [修订版 14 下载](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261231-14) · [最新稳定版](https://github.com/jia42520/GOSTC-Releases/releases/latest) · [面板部署与升级](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md)
+[复制部署命令](https://jia42520.github.io/GOSTC-Releases/r15/) · [修订版 15 下载](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261231-15) · [最新稳定版](https://github.com/jia42520/GOSTC-Releases/releases/latest) · [面板部署与升级](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md)
 
-面板首次安装生成的 IP 自签名证书用于浏览器初始化。跨机节点和客户端接入前，配置具有受信任证书的 HTTPS 入口并转发 WebSocket，确认域名、端口和证书链匹配。不要关闭 TLS 校验。
+R15 在公网 IP 上自动申请并续签受信任的 HTTPS 证书。先用 `sudo gostcctl address --trusted` 核对面板入口，再将相同 IP 和端口填入节点和客户端，保持 TLS 开启。公网证书会自动更新，不要把短期证书固定到设备上。使用域名反向代理时，需要匹配域名的证书和 WebSocket 转发。
 
 ## 1　先选运行方式
 
@@ -18,7 +18,7 @@
 
 支持 x86_64（amd64、x64）和 ARM64（aarch64）。Linux 服务新装要求 Debian 13 和 systemd。其他 Linux 上已由面板下发的标准节点可原地升级。独立版需要本机支持该平台二进制。没有 32 位包。已手动解压客户端的用户**先看第 5 节**。将平台混合包的 `run.sh`、第三方容器或自行编排的进程与独立客户端分开管理。
 
-**先在面板建立记录。** 管理员在「节点管理」创建节点，核对地址、端口和协议，查看该节点的连接密钥。普通用户在「客户端」添加设备，打开「连接方式」复制设备专属密钥。不要分享密钥或让两个实例同时使用同一密钥。面板一般应提供可信 HTTPS 和 WebSocket 转发。登录到目标主机时，请确认您能访问的是面板的域名和端口，节点业务端口和 SSH 端口另有用途。
+**先在面板建立记录。** 管理员在「节点管理」创建节点，核对地址、端口和协议，查看该节点的连接密钥。普通用户在「客户端」添加设备，打开「连接方式」复制设备专属密钥。不要分享密钥或让两个实例同时使用同一密钥。面板一般应提供可信 HTTPS 和 WebSocket 转发。登录到目标主机时，请确认您能访问的是面板的 IP 或域名及端口，节点业务端口和 SSH 端口另有用途。
 
 ## 2　Debian 13 节点或后台客户端
 
@@ -208,7 +208,7 @@ sudo gostcctl status client
 
 ## 8　升级后逐项核对配置与流量
 
-升级到修订版 14 时，先备份并更新面板，再依次升级节点、客户端和 P2P 访问端。Debian 服务用 `gostcctl version` 核对 `2.0.11+6b.20261231-14`，独立程序用 `gostc -version` 核对 `v2.0.11-6b.20261231-14`。设备上报的协议版本保持兼容，核对安装结果请以程序输出为准。
+升级到修订版 15 时，先备份并更新面板，再依次升级节点、客户端和 P2P 访问端。Debian 服务用 `gostcctl version` 核对 `2.0.11+6b.20261231-15`，独立程序用 `gostc -version` 核对 `v2.0.11-6b.20261231-15`。设备上报的协议版本保持兼容，核对安装结果请以程序输出为准。
 
 升级前后都要保留流量队列目录及其隐藏文件。原连接在重启时断开，重新建立隧道后才会协商计量方式。确认原设备编号和地址不变，核验 TCP 与 UDP 往返，等待补报完成后复核账单。中途断电后，出口已接收的在途字节可能高于对端已完成请求的字节数。
 

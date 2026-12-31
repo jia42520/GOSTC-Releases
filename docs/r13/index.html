@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>GOSTC 6B · 安装与升级命令 · R14</title>
+<title>GOSTC 6B · 安装与升级命令 · R15</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23067260'/%3E%3Cpath d='m8 9 7 7-7 7m9 0h7' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
 <script>document.documentElement.className='js';document.documentElement.dataset.theme=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
 <style>
@@ -85,6 +85,11 @@ bdi{font-family:var(--mono);font-size:.92em;color:var(--text)}
 .cmd{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 12px;padding:14px 21px 19px}
 .cmd+.cmd{border-top:1px solid var(--line)}
 .cmd:target{box-shadow:inset 4px 0 var(--accent);background:var(--hint);border-radius:10px}
+.cert-info{margin-top:12px;padding:13px 16px;border-radius:12px;border:1px solid var(--line);background:var(--hint);font-size:.92rem;overflow-wrap:anywhere}
+.cert-info strong{color:var(--accent)}
+.cert-info p{margin-top:3px;line-height:1.7;color:var(--muted);text-wrap:pretty}
+.cert-info a,.access-help a{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.cert-info a{display:inline;min-height:0}
 .access-help{grid-column:1/-1;min-width:0;overflow-wrap:anywhere;color:var(--muted);font-size:.9rem}
 .access-help summary{width:fit-content;max-width:100%;padding:10px 0;min-height:44px;color:var(--accent);font-weight:600;cursor:pointer}
 .access-help summary:hover{text-decoration:underline;text-underline-offset:4px}
@@ -230,15 +235,15 @@ h2{font-size:14pt}
 <svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs><g id="copy-symbol"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 3h-7A2.5 2.5 0 0 0 3 5.5v7A2.5 2.5 0 0 0 5.5 15"/></g><path id="ok-symbol" d="m4 12 5 5L20 6"/></defs></svg>
 <a class="skip" href="#commands">跳到命令列表</a>
 <header><div class="wrap top">
-<div class="identity"><span class="mark"><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg></span><strong>GOSTC 6B</strong><span class="rev">R14</span></div>
+<div class="identity"><span class="mark"><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg></span><strong>GOSTC 6B</strong><span class="rev">R15</span></div>
 <nav class="outlinks" aria-label="项目资料"><a href="https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md" rel="noopener noreferrer" target="_blank">面板指南<svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="https://github.com/jia42520/GOSTC-Releases/blob/main/DEVICES.md" rel="noopener noreferrer" target="_blank">设备指南<svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="https://github.com/jia42520/GOSTC-Releases/releases/latest" rel="noopener noreferrer" target="_blank">最新版本<svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a><button type="button" class="theme" id="theme" aria-label="切换深浅主题"><svg aria-hidden="true" focusable="false" class="ico night" viewBox="0 0 24 24"><path d="M20.5 14A9 9 0 0 1 10 3.5 8.8 8.8 0 1 0 20.5 14Z"/></svg><svg aria-hidden="true" focusable="false" class="ico day" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button></nav>
 </div></header>
 <div class="wrap">
 <div class="hero"><div class="intro">
 <h1>安装与升级命令</h1>
-<p>依次部署面板、节点和客户端。点击复制，在对应设备的终端执行。</p>
+<p>选择对应设备的命令，复制到终端执行。面板支持公网 IP 自动签发和续签 HTTPS 证书。</p>
 <div class="filters" role="group" aria-label="按操作筛选命令">
-<button type="button" data-filter="all" aria-pressed="true">全部 <span class="total">22</span></button>
+<button type="button" data-filter="all" aria-pressed="true">全部 <span class="total">25</span></button>
 <button type="button" data-filter="install" aria-pressed="false">安装</button>
 <button type="button" data-filter="upgrade" aria-pressed="false">升级</button>
 <button type="button" data-filter="ops" aria-pressed="false">运维</button>
@@ -253,32 +258,33 @@ h2{font-size:14pt}
 <use href="#box" x="136" y="57"/><use href="#box" x="136" y="38"/><use href="#box" x="136" y="19"/>
 <g stroke="currentColor" stroke-width="1.7" transform="translate(251,40)"><path d="m5 28 51-26q5-2 6 3v35L4 69V34q0-4 1-6Z" fill="var(--surface)"/><path d="m11 32 45-23v26L11 58Z" fill="var(--tank)"/><path d="m4 69 58-29 20 10-58 30Z" fill="var(--surface)"/><path d="m4 69 20 11 58-30v4L24 84 4 73Z" fill="var(--edge)"/><path d="m27 31 14-7m-14 13 7-3m-7 9 16-8m-2 31 7-4"/></g></svg></figure></div>
 <div class="layout">
-<aside aria-label="使用提示与目录"><div class="side-label">命令目录</div><nav class="toc" aria-label="按角色跳转"><a href="#panel" data-target="panel"><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M9 9v11"/></svg><span>面板</span><span class="nav-count">4</span></a><a href="#node" data-target="node"><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="6" rx="1.5"/><rect x="2" y="15" width="7" height="6" rx="1.5"/><rect x="15" y="15" width="7" height="6" rx="1.5"/><path d="M12 9v3m-6.5 3v-3h13v3"/></svg><span>节点</span><span class="nav-count">2</span></a><a href="#client" data-target="client"><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg><span>Linux / macOS</span><span class="nav-count">3</span></a><a href="#windows" data-target="windows"><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M4 16V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10m-18 0h20l-1 3a2 2 0 0 1-2 1H5a2 2 0 0 1-2-1Z"/><path d="m8 8 2 2-2 2m5 0h3"/></svg><span>Windows</span><span class="nav-count">3</span></a><a href="#quick" data-target="quick"><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span>快捷升级</span><span class="nav-count">3</span></a><a href="#tools" data-target="tools"><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M14 6.5 17.5 10 21 6.5a6 6 0 0 1-7.6 7.6L7.3 20a2.4 2.4 0 1 1-3.4-3.4l6-6A6 6 0 0 1 17.5 3Z"/></svg><span>检查与维护</span><span class="nav-count">7</span></a></nav>
-<div class="reminder"><strong><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg>升级前</strong><p>暂停写入，等流量补报完成，备份数据库、配置、密钥和计量目录。同机角色共用软件包，升级时可能短暂停服。</p><a href="https://jia42520.github.io/GOSTC-Releases/r14/verified.html" rel="noopener noreferrer" target="_blank">备用命令页<svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></aside>
+<aside aria-label="使用提示与目录"><div class="side-label">命令目录</div><nav class="toc" aria-label="按角色跳转"><a href="#panel" data-target="panel"><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M9 9v11"/></svg><span>面板</span><span class="nav-count">4</span></a><a href="#node" data-target="node"><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="6" rx="1.5"/><rect x="2" y="15" width="7" height="6" rx="1.5"/><rect x="15" y="15" width="7" height="6" rx="1.5"/><path d="M12 9v3m-6.5 3v-3h13v3"/></svg><span>节点</span><span class="nav-count">2</span></a><a href="#client" data-target="client"><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg><span>Linux / macOS</span><span class="nav-count">3</span></a><a href="#windows" data-target="windows"><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M4 16V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10m-18 0h20l-1 3a2 2 0 0 1-2 1H5a2 2 0 0 1-2-1Z"/><path d="m8 8 2 2-2 2m5 0h3"/></svg><span>Windows</span><span class="nav-count">3</span></a><a href="#quick" data-target="quick"><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span>快捷升级</span><span class="nav-count">3</span></a><a href="#tools" data-target="tools"><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M14 6.5 17.5 10 21 6.5a6 6 0 0 1-7.6 7.6L7.3 20a2.4 2.4 0 1 1-3.4-3.4l6-6A6 6 0 0 1 17.5 3Z"/></svg><span>检查与维护</span><span class="nav-count">10</span></a></nav>
+<div class="reminder"><strong><svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg>升级前</strong><p>暂停写入，等流量补报完成，备份数据库、配置、密钥和计量目录。同机角色共用软件包，升级时可能短暂停服。</p><a href="https://jia42520.github.io/GOSTC-Releases/r15/verified.html" rel="noopener noreferrer" target="_blank">备用命令页<svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></aside>
 <main id="commands" tabindex="-1">
 <section id="panel" class="group" aria-labelledby="panel-title" tabindex="-1">
 <div class="heading"><h2 id="panel-title"><span class="seq" aria-hidden="true">01</span>管理面板</h2><span class="meta">Debian 13 · root · Bash</span></div>
-<p class="description">新装自动识别公网 IP。核对 IP 和自签名证书的 SHA-256 指纹后，用浏览器打开终端给出的完整 HTTPS 链接，20 分钟内有效。仅向可信来源放行对应 TCP 端口。若 R13 正停在 18080 端口的空向导，先按 Ctrl+C，再运行下方的「指定端口安装或续装」。</p><div class="commands">
-<article class="cmd" data-kind="install"><div class="label"><h3>全新安装</h3><span>8080 · 自动识别公网 IP</span></div>
+<div class="cert-info"><strong>公网 IP 证书 · 无需域名</strong><p>Let’s Encrypt 自动签发和续签。请预留公网 <bdi>TCP 80</bdi> 或 <bdi>443</bdi> 用于验证，允许 HTTPS 出站。面板端口仅向可信来源开放。使用前请确认有权使用该 IP，并同意<a href="https://letsencrypt.org/repository/" target="_blank" rel="noopener noreferrer">订户协议</a>。</p></div>
+<p class="description">新装自动识别公网 IP。核对后打开终端给出的完整 HTTPS 链接，20 分钟内有效，请勿分享。旧向导未创建管理员时，先按 Ctrl+C，再按原端口续装。</p><div class="commands">
+<article class="cmd" data-kind="install"><div class="label"><h3>全新安装</h3><span>8080 · 自动申请 IP 证书</span></div>
 <pre><code id="panel-1" dir="ltr">g=$(<span class="tool">curl</span> -qfsSm30 --retry 3 --retry-all-errors <span class="url">https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go</span>) &amp;&amp; <span class="tool">bash</span> -c &quot;${g:?}&quot; -- <span class="action">install</span></code></pre>
 <button class="copy" type="button" data-name="管理面板 · 全新安装" aria-label="复制管理面板 · 全新安装" aria-describedby="panel-1"><svg aria-hidden="true" class="ico before" viewBox="0 0 24 24"><use href="#copy-symbol"/></svg><svg class="ico after" aria-hidden="true" viewBox="0 0 24 24"><use href="#ok-symbol"/></svg><span>复制</span></button><p class="manual" hidden></p></article>
 
-<article class="cmd" data-kind="upgrade"><div class="label"><h3>升级面板</h3><span>保留原配置和访问方式</span></div>
+<article class="cmd" data-kind="upgrade"><div class="label"><h3>升级面板</h3><span>保持访问方式 · 更新已有公网证书</span></div>
 <pre><code id="panel-2" dir="ltr">g=$(<span class="tool">curl</span> -qfsSm30 --retry 3 --retry-all-errors <span class="url">https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go</span>) &amp;&amp; <span class="tool">bash</span> -c &quot;${g:?}&quot; -- <span class="action">upgrade</span></code></pre>
 <button class="copy" type="button" data-name="管理面板 · 升级面板" aria-label="复制管理面板 · 升级面板" aria-describedby="panel-2"><svg aria-hidden="true" class="ico before" viewBox="0 0 24 24"><use href="#copy-symbol"/></svg><svg class="ico after" aria-hidden="true" viewBox="0 0 24 24"><use href="#ok-symbol"/></svg><span>复制</span></button><p class="manual" hidden></p></article>
 
-<article class="cmd" data-kind="install"><div class="label"><h3>指定端口安装或续装</h3><span>18080 · 支持未初始化的 R13</span></div>
+<article class="cmd" data-kind="install"><div class="label"><h3>指定端口安装或续装</h3><span>18080 · 支持 R13 / R14 空向导</span></div>
 <pre><code id="panel-3" dir="ltr">g=$(<span class="tool">curl</span> -qfsSm30 --retry 3 --retry-all-errors <span class="url">https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go</span>) &amp;&amp; <span class="tool">bash</span> -c &quot;${g:?}&quot; -- <span class="action">install</span> <span class="action">--port 18080</span> <span class="action">--access auto</span></code></pre>
 <button class="copy" type="button" data-name="管理面板 · 指定端口安装或续装" aria-label="复制管理面板 · 指定端口安装或续装" aria-describedby="panel-3"><svg aria-hidden="true" class="ico before" viewBox="0 0 24 24"><use href="#copy-symbol"/></svg><svg class="ico after" aria-hidden="true" viewBox="0 0 24 24"><use href="#ok-symbol"/></svg><span>复制</span></button><p class="manual" hidden></p></article>
 
 <article class="cmd" data-kind="upgrade" id="upgrade-public"><div class="label"><h3>升级并开启公网 HTTPS</h3><span>自动识别公网 IP · 沿用原端口</span></div>
 <pre><code id="panel-4" dir="ltr">g=$(<span class="tool">curl</span> -qfsSm30 --retry 3 --retry-all-errors <span class="url">https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go</span>) &amp;&amp; <span class="tool">bash</span> -c &quot;${g:?}&quot; -- <span class="action">upgrade</span> <span class="action">--access auto</span></code></pre>
-<button class="copy" type="button" data-name="管理面板 · 升级并开启公网 HTTPS" aria-label="复制管理面板 · 升级并开启公网 HTTPS" aria-describedby="panel-4"><svg aria-hidden="true" class="ico before" viewBox="0 0 24 24"><use href="#copy-symbol"/></svg><svg class="ico after" aria-hidden="true" viewBox="0 0 24 24"><use href="#ok-symbol"/></svg><span>复制</span></button><p class="manual" hidden></p><div class="access-help"><p>仅限已初始化面板。备份后用 root 执行，切换时会短暂停服。请自行配置安全组、防火墙和 NAT，仅向可信来源放行端口。</p><details><summary>浏览器提示证书不受信任怎么办？</summary><p>出现 tls: unknown certificate 时，对端未接受证书。公网 IP 入口默认使用自签名证书。在浏览器查看证书的 SHA-256 指纹，与服务器上 <bdi>sudo gostcctl address</bdi> 的输出比对。安装尚未完成时，请与向导终端显示的指纹比对。指纹不符或无法查看时，请勿输入账号密码，改用 SSH 转发。重复升级不会消除自签名证书警告。长期使用建议配置受信任的 HTTPS 证书。</p></details></div></article>
+<button class="copy" type="button" data-name="管理面板 · 升级并开启公网 HTTPS" aria-label="复制管理面板 · 升级并开启公网 HTTPS" aria-describedby="panel-4"><svg aria-hidden="true" class="ico before" viewBox="0 0 24 24"><use href="#copy-symbol"/></svg><svg class="ico after" aria-hidden="true" viewBox="0 0 24 24"><use href="#ok-symbol"/></svg><span>复制</span></button><p class="manual" hidden></p><div class="access-help"><p>仅限已初始化面板。先备份，再用 root 执行。系统会自动申请并续签受信任的 IP 证书，无需域名。公网 TCP 80 或 443 须可用于验证，面板端口仅向可信来源开放。</p><details><summary>证书申请失败或浏览器仍然报错？</summary><p>如果出现 tls: unknown certificate，请先停止输入密码。已安装的面板可用 <bdi>sudo gostcctl address</bdi> 核对地址和证书。检查 80 或 443 入站、HTTPS 出站、端口占用及 NAT 映射，再按终端提示重试。若面板仍在初始化，按 Ctrl+C 后在原端口续装。无法完成验证时使用 SSH 转发。</p><a href="#certificate">查看证书维护命令</a></details></div></article>
 
 </div></section>
 <section id="node" class="group" aria-labelledby="node-title" tabindex="-1">
 <div class="heading"><h2 id="node-title"><span class="seq" aria-hidden="true">02</span>节点</h2><span class="meta">Debian 13 · root · Bash</span></div>
-<p class="description">新装前先在面板「节点管理」中创建节点。按提示填写面板主机和端口，例如 <bdi>panel.example.com:443</bdi>，省略协议和路径。节点密钥只在终端提示时粘贴。节点和客户端需要可信 HTTPS，接入前请配置可信证书或反向代理。</p><div class="commands">
+<p class="description">新装前先在面板「节点管理」中创建节点。按提示填写面板主机和端口，例如 <bdi>panel.example.com:443</bdi>，省略协议和路径。节点密钥只在终端提示时粘贴。也可使用已获证书的公网 IP 和面板端口。请保持 TLS 校验开启。</p><div class="commands">
 <article class="cmd" data-kind="install"><div class="label"><h3>全新安装</h3><span>后台服务</span></div>
 <pre><code id="node-1" dir="ltr">g=$(<span class="tool">curl</span> -qfsSm30 --retry 3 --retry-all-errors <span class="url">https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/node</span>) &amp;&amp; <span class="tool">bash</span> -c &quot;${g:?}&quot; -- <span class="action">install</span></code></pre>
 <button class="copy" type="button" data-name="节点 · 全新安装" aria-label="复制节点 · 全新安装" aria-describedby="node-1"><svg aria-hidden="true" class="ico before" viewBox="0 0 24 24"><use href="#copy-symbol"/></svg><svg class="ico after" aria-hidden="true" viewBox="0 0 24 24"><use href="#ok-symbol"/></svg><span>复制</span></button><p class="manual" hidden></p></article>
@@ -367,10 +373,22 @@ h2{font-size:14pt}
 <pre><code id="tools-7" dir="ltr"><span class="tool">sudo</span> <span class="tool">gostcctl</span> restart client</code></pre>
 <button class="copy" type="button" data-name="检查与维护 · 重启客户端" aria-label="复制检查与维护 · 重启客户端" aria-describedby="tools-7"><svg aria-hidden="true" class="ico before" viewBox="0 0 24 24"><use href="#copy-symbol"/></svg><svg class="ico after" aria-hidden="true" viewBox="0 0 24 24"><use href="#ok-symbol"/></svg><span>复制</span></button><p class="manual" hidden></p></article>
 
+<article class="cmd" data-kind="ops" id="certificate"><div class="label"><h3>查看地址和证书</h3><span>登录地址、指纹和有效期</span></div>
+<pre><code id="tools-8" dir="ltr"><span class="tool">sudo</span> <span class="tool">gostcctl</span> address</code></pre>
+<button class="copy" type="button" data-name="检查与维护 · 查看地址和证书" aria-label="复制检查与维护 · 查看地址和证书" aria-describedby="tools-8"><svg aria-hidden="true" class="ico before" viewBox="0 0 24 24"><use href="#copy-symbol"/></svg><svg class="ico after" aria-hidden="true" viewBox="0 0 24 24"><use href="#ok-symbol"/></svg><span>复制</span></button><p class="manual" hidden></p></article>
+
+<article class="cmd" data-kind="ops"><div class="label"><h3>检查并续签证书</h3><span>仅在需要时签发</span></div>
+<pre><code id="tools-9" dir="ltr"><span class="tool">sudo</span> <span class="tool">gostcctl</span> renew</code></pre>
+<button class="copy" type="button" data-name="检查与维护 · 检查并续签证书" aria-label="复制检查与维护 · 检查并续签证书" aria-describedby="tools-9"><svg aria-hidden="true" class="ico before" viewBox="0 0 24 24"><use href="#copy-symbol"/></svg><svg class="ico after" aria-hidden="true" viewBox="0 0 24 24"><use href="#ok-symbol"/></svg><span>复制</span></button><p class="manual" hidden></p></article>
+
+<article class="cmd" data-kind="ops"><div class="label"><h3>查看自动续签计划</h3><span>检查下次运行时间</span></div>
+<pre><code id="tools-10" dir="ltr"><span class="tool">sudo</span> <span class="tool">systemctl</span> list-timers --all --no-pager gostc-panel-cert.timer</code></pre>
+<button class="copy" type="button" data-name="检查与维护 · 查看自动续签计划" aria-label="复制检查与维护 · 查看自动续签计划" aria-describedby="tools-10"><svg aria-hidden="true" class="ico before" viewBox="0 0 24 24"><use href="#copy-symbol"/></svg><svg class="ico after" aria-hidden="true" viewBox="0 0 24 24"><use href="#ok-symbol"/></svg><span>复制</span></button><p class="manual" hidden></p></article>
+
 </div></section>
 <p class="screen-note">本页可离线查看。执行在线安装或升级命令需要联网，版本以执行时的 GitHub 最新稳定版为准。若下载失败，可在备用命令页使用带 SHA-256 校验和备用下载地址的命令。</p>
 </main></div>
-<footer><span class="tag">GOSTC 6B · v2.0.11-6b.20261231-14</span><a id="download" download="GOSTC-r14-deploy-commands.html" href="https://jia42520.github.io/GOSTC-Releases/r14/index.html">下载离线 HTML</a><a href="https://jia42520.github.io/GOSTC-Releases/r14/verified.html" rel="noopener noreferrer" target="_blank">备用命令页<svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="#top">返回顶部 <svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></a></footer>
+<footer><span class="tag">GOSTC 6B · v2.0.11-6b.20261231-15</span><a id="download" download="GOSTC-r15-deploy-commands.html" href="https://jia42520.github.io/GOSTC-Releases/r15/index.html">下载离线 HTML</a><a href="https://jia42520.github.io/GOSTC-Releases/r15/verified.html" rel="noopener noreferrer" target="_blank">备用命令页<svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="#top">返回顶部 <svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></a></footer>
 </div>
 <div id="status" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
 <script>
@@ -412,7 +430,7 @@ h2{font-size:14pt}
  }
  function queue(){if(!pending){pending=true;requestAnimationFrame(current)}}
  const help={
-    panel:{upgrade:'先暂停写入并备份。只更新程序请选择「升级面板」。如需通过公网 IP 登录，请选「升级并开启公网 HTTPS」，再核对终端显示的地址和证书指纹。'},
+    panel:{upgrade:'已启用公网 IP 的面板可直接升级并换证。原本只允许本机访问的面板，如需公网登录，请选「升级并开启公网 HTTPS」。'},
     node:{upgrade:'在节点主机上运行。等待计量队列补报完成，保留原配置和密钥，升级后到面板确认节点在线。'},
     client:{upgrade:'Debian 13 后台服务使用 root。独立版先退出进程，再以原用户升级，完成后重新连接。',ops:'独立客户端使用普通用户启动。Debian 后台服务请使用下方的「重启客户端」命令。'},
     windows:{ops:'使用普通用户在 PowerShell 中执行。首次连接按终端提示输入面板地址和设备密钥。'},

@@ -1,6 +1,6 @@
-# GOSTC 6B 修订版 14 · 安装与升级命令
+# GOSTC 6B 修订版 15 · 安装与升级命令
 
-[一键复制](https://jia42520.github.io/GOSTC-Releases/r14/) · [带校验的备用命令](https://jia42520.github.io/GOSTC-Releases/r14/verified.html) · [安装指南](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md) · [设备指南](https://github.com/jia42520/GOSTC-Releases/blob/main/DEVICES.md)
+[一键复制](https://jia42520.github.io/GOSTC-Releases/r15/) · [带校验的备用命令](https://jia42520.github.io/GOSTC-Releases/r15/verified.html) · [安装指南](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md) · [设备指南](https://github.com/jia42520/GOSTC-Releases/blob/main/DEVICES.md)
 
 在线命令跟随 GitHub 稳定版。按面板、节点、客户端顺序逐台执行。新装支持自动识别公网 IP。升级前停写，等候流量补报并备份数据库、配置、密钥及计量目录。
 
@@ -8,21 +8,25 @@
 
 Debian 13 · root · Bash
 
-新装自动识别公网 IP。核对 IP 和自签名证书的 SHA-256 指纹后，用浏览器打开终端给出的完整 HTTPS 链接，20 分钟内有效。仅向可信来源放行对应 TCP 端口。若 R13 正停在 18080 端口的空向导，先按 Ctrl+C，再运行下方的「指定端口安装或续装」。
+新装自动识别公网 IP。核对后打开终端给出的完整 HTTPS 链接，20 分钟内有效，请勿分享。旧向导未创建管理员时，先按 Ctrl+C，再按原端口续装。
 
-**全新安装** · 8080 · 自动识别公网 IP
+公网 IP 自动申请并续签 Let’s Encrypt 证书，无需域名。请预留公网 TCP 80 或 443，并允许 HTTPS 出站。面板端口仅向可信来源开放。运行前请确认有权使用该 IP，并同意 Let’s Encrypt 订户协议。
+
+[订户协议](https://letsencrypt.org/repository/) · [升级并开启公网 HTTPS](https://jia42520.github.io/GOSTC-Releases/r15/#upgrade-public)
+
+**全新安装** · 8080 · 自动申请 IP 证书
 
 ```bash
 g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- install
 ```
 
-**升级面板** · 保留原配置和访问方式
+**升级面板** · 保持访问方式 · 更新已有公网证书
 
 ```bash
 g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- upgrade
 ```
 
-**指定端口安装或续装** · 18080 · 支持未初始化的 R13
+**指定端口安装或续装** · 18080 · 支持 R13 / R14 空向导
 
 ```bash
 g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- install --port 18080 --access auto
@@ -34,15 +38,15 @@ g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com
 g=$(curl -qfsSm30 --retry 3 --retry-all-errors https://raw.githubusercontent.com/jia42520/GOSTC-Releases/main/go) && bash -c "${g:?}" -- upgrade --access auto
 ```
 
-仅限已初始化面板。备份后用 root 执行，切换时会短暂停服。请自行配置安全组、防火墙和 NAT，仅向可信来源放行端口。
+仅限已初始化面板。先备份，再用 root 执行。系统会自动申请并续签受信任的 IP 证书，无需域名。公网 TCP 80 或 443 须可用于验证，面板端口仅向可信来源开放。
 
-出现 tls: unknown certificate 时，对端未接受证书。公网 IP 入口默认使用自签名证书。在浏览器查看证书的 SHA-256 指纹，与服务器上 sudo gostcctl address 的输出比对。安装尚未完成时，请与向导终端显示的指纹比对。指纹不符或无法查看时，请勿输入账号密码，改用 SSH 转发。重复升级不会消除自签名证书警告。长期使用建议配置受信任的 HTTPS 证书。
+如果出现 tls: unknown certificate，请先停止输入密码。已安装的面板可用 sudo gostcctl address 核对地址和证书。检查 80 或 443 入站、HTTPS 出站、端口占用及 NAT 映射，再按终端提示重试。若面板仍在初始化，按 Ctrl+C 后在原端口续装。无法完成验证时使用 SSH 转发。
 
 ## 节点
 
 Debian 13 · root · Bash
 
-新装前先在面板「节点管理」中创建节点。按提示填写面板主机和端口，例如 `panel.example.com:443`，省略协议和路径。节点密钥只在终端提示时粘贴。节点和客户端需要可信 HTTPS，接入前请配置可信证书或反向代理。
+新装前先在面板「节点管理」中创建节点。按提示填写面板主机和端口，例如 `panel.example.com:443`，省略协议和路径。节点密钥只在终端提示时粘贴。也可使用已获证书的公网 IP 和面板端口。请保持 TLS 校验开启。
 
 **全新安装** · 后台服务
 
@@ -174,4 +178,22 @@ sudo gostcctl restart node
 
 ```bash
 sudo gostcctl restart client
+```
+
+**查看地址和证书** · 登录地址、指纹和有效期
+
+```bash
+sudo gostcctl address
+```
+
+**检查并续签证书** · 仅在需要时签发
+
+```bash
+sudo gostcctl renew
+```
+
+**查看自动续签计划** · 检查下次运行时间
+
+```bash
+sudo systemctl list-timers --all --no-pager gostc-panel-cert.timer
 ```

@@ -50,13 +50,15 @@ usage() {
     cat <<'HELP'
 GOSTC 6B / Debian 13 / amd64、arm64
   bash go [install] [--port 8080] [--access auto|local|IP]   新装或续装
-  新装默认自动识别公网 IP 并启用 HTTPS，local 仅在本机或 SSH 转发时访问。
-  未初始化的 R13 面板可显式指定 --access auto，保留原端口继续安装。
+  新装自动识别公网 IP，使用 Let's Encrypt 签发和续签证书。请预留公网 TCP 80 或 443。
+  仅在本机或 SSH 转发时请选择 --access local。
+  未初始化的 R13 或 R14 面板可显式指定 --access auto，保留原端口继续安装。
   bash go check                     校验最新稳定版和系统依赖
-  bash go upgrade                   仅升级已有 gostc-6b 软件包
+  bash go upgrade                   升级 gostc-6b 并为已有公网入口检查和续签证书
   bash go upgrade --access auto     升级已初始化面板，沿用原端口开启公网 HTTPS
   bash go node|client [install|upgrade|check] [选项]
   sudo gostc-update [node|client]     只升级，预检用 --check
+  sudo gostcctl renew               检查公网证书并按需续签
   --addr 主机:端口 --key-file /root/private.key  服务新装，默认 TLS
   --no-tls                           明文，仅用于隔离测试
   --code 节点编号 | --deb             选择面板下发的 Linux 节点或 Debian 服务
@@ -208,15 +210,18 @@ choose_release() {
             (( port >= 1024 && port <= 65535 )) || fail '续装端口无效'
             tag=v${version/+/-}
             version_from_tag
-            if [[ "$version" == 2.0.11+6b.20261231-13 && -n "$access" && "$access" != local ]]; then
+            if [[ "$version" == 2.0.11+6b.20261231-14 && -z "$access" && -z "$(sed -n '3p' "$pending")" ]] && ! exists "$panel_data"; then
+                access=auto
+            fi
+            if [[ ( "$version" == 2.0.11+6b.20261231-13 || "$version" == 2.0.11+6b.20261231-14 ) && -n "$access" && "$access" != local ]]; then
                 [[ -n "$old" && ! -e /var/lib/gostc-panel/data && ! -L /var/lib/gostc-panel/data ]] ||
                     fail '原向导已有数据或未装好，请先用原版续装'
                 latest_release
                 if [[ "$old" != "$version" && "$old" != "$target" ]] ||
                     ! dpkg --compare-versions "$target" gt "$version"; then
-                    fail '无法确认 R13 未完成安装与稳定版的版本关系'
+                    fail '无法确认旧版未完成安装与稳定版的版本关系'
                 fi
-                note "仅在安装器确认没有数据与其他角色后，才从 R13 续装 $tag，端口 $port"
+                note "仅在安装器确认没有数据与其他角色后，才从旧版续装 $tag，端口 $port"
                 return
             fi
             [[ "$version" == "$target" && ( -z "$old" || "$old" == "$version" ) ]] ||
@@ -261,6 +266,7 @@ choose_release() {
             fi
             note '已是最新稳定版，无需下载程序、备份或重启服务'
             save_command
+            renew_existing_panel
             exit 0
         fi
         dpkg --compare-versions "$old" lt "$target" || fail '版本比较失败'
@@ -327,22 +333,24 @@ check_access_host() {
     /usr/bin/gostcctl check panel >/dev/null
 }
 
-# Only reuse a working public endpoint. A successful `address` can also
-# describe a local HTTP listener or an explicitly selected private LAN IP.
+# Upgrading preserves the operator's choice of public, LAN or loopback access.
+# Only the new control tool knows whether a saved identity is publicly routable.
+renew_existing_panel() {
+    if [[ -z "$agent" && -s "$panel_identity" && ! -L "$panel_identity" ]]; then
+        note '正在检查已有公网 IP 证书，正常续签无需重启面板'
+        /usr/bin/gostcctl renew || fail '证书检查未完成，软件包已保留。请检查公网 TCP 80 或 443，运行 sudo gostcctl renew 重试'
+    fi
+}
+
+# The CLI verifies the entire chain against system roots, the IP SAN, and the
+# leaf actually served at /login. R14 self-signed identities cannot pass.
 public_address() {
-    local details host
+    local details
     [[ -s "$panel_identity" && ! -L "$panel_identity" ]] || return 1
-    details=$(/usr/bin/gostcctl address) || return 1
+    details=$(/usr/bin/gostcctl address --trusted 2>/dev/null) || return 1
     [[ "$details" =~ https://([0-9.]+|\[[0-9a-f:]+\]):([0-9]+)/login ]] || return 1
     [[ "${BASH_REMATCH[2]}" == "${panel_addr##*:}" ]] || return 1
-    host=${BASH_REMATCH[1]}
-    case "$host" in
-        10.*|127.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|192.168.*|100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) return 1 ;;
-        0.*|192.0.0.*|192.0.2.*|192.88.99.*|198.1[89].*|198.51.100.*|203.0.113.*|24[0-9].*|25[0-5].*) return 1 ;;
-        \[2001:db8:*|\[2001:2::*|\[2001:2:0:*|\[3fff::*|\[3fff:?:*|\[3fff:??:*|\[3fff:???:*) return 1 ;;
-        \[[23]*|[0-9]*) ;;
-        *) return 1 ;;
-    esac
+    systemctl is-active --quiet gostc-panel-cert.timer || return 1
     printf '%s\n' "$details"
 }
 
@@ -352,16 +360,21 @@ enable_public_panel() {
     [[ "$(package_state)" == "installed $target $arch install ok" ]] || fail '软件包状态发生变化，未切换面板入口'
     flock -n /run/gostc-install.lock true || fail '已有离线安装任务正在执行'
     check_access_host
+    if exists "$panel_identity"; then
+        /usr/bin/gostcctl renew >/dev/null || fail '证书申请或检查失败，保留原入口。请检查公网 TCP 80 或 443 后重试'
+    fi
     phase=access
     if [[ "$panel_before" == inactive ]] && exists "$panel_identity"; then
         /usr/bin/gostcctl start panel
     fi
     if public_address; then
         phase=complete
-        note '已核对公网 HTTPS 入口，沿用现有证书和端口'
-        note '浏览器提示证书不受信任时，请比对上方 SHA-256 指纹。无法确认时使用 SSH 转发'
+        note '已核对受信任的公网 HTTPS 证书、原端口和自动续签定时器'
         return
     fi
+    # Finish the potentially slow network validation before interrupting a
+    # working panel. The stopped phase reuses the verified certificate.
+    /usr/bin/gostcctl prepare auto || fail '未取得公网 IP 证书，原入口未切换。请检查 TCP 80 或 443 的入站和端口占用'
     note '正在切换面板访问方式，HTTP 仍只监听本机'
     if [[ "$panel_before" == active ]] || exists "$panel_identity"; then
         /usr/bin/gostcctl stop panel
@@ -379,7 +392,7 @@ enable_public_panel() {
     if [[ "$identity_change" == replace ]]; then
         runuser -u gostc-panel -- rm -- "$previous_identity"
     fi
-    note "请在浏览器核对上方 SHA-256 指纹。仅向可信来源放行 TCP ${panel_addr##*:}。若有 NAT，请配置同端口映射"
+    note "已核对公网 IP 证书和自动续签定时器。面板 TCP ${panel_addr##*:} 仅向可信来源开放。续签需要公网 TCP 80 或 443"
 }
 
 restore_panel_access() {
@@ -1228,7 +1241,11 @@ main() {
         check) note '预检完成，未安装软件、备份或重启服务'; return ;;
         upgrade)
             if [[ "$same" == no ]]; then upgrade_host; fi
-            if [[ "$access" == auto ]]; then enable_public_panel; fi ;;
+            if [[ "$access" == auto ]]; then
+                enable_public_panel
+            else
+                renew_existing_panel
+            fi ;;
         install)
             if [[ -n "$agent" ]]; then
                 [[ -z "$(package_state)" ]] || fail '软件包状态在下载期间发生变化'
@@ -1244,7 +1261,7 @@ main() {
 }
 main "$@"
 GOSTC_PAYLOAD
-expected='3347991f19a34353fc93d114805b16bfe4502ecdd01beee067641d196001d0aa'
+expected='98e5cffdefa5c808da16e66b6f0818b32d6e98e43924b957f7028f9735a1264a'
 if command -v sha256sum >/dev/null; then
     printf '%s  deploy.sh\n' "$expected" | sha256sum --check --status -
 else

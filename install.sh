@@ -5,15 +5,15 @@ umask 077
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 unset CDPATH
-tag=v2.0.11-6b.20261231-14
-sha_amd64=88e84f01b8ec1a7221b5e23f815615bab2528c4b966adc0f9612f130493ce00d
-sha_arm64=fc5b04b75220ec3e44d3b3561081e356995008432976150331b0baf284b0bd15
+tag=v2.0.11-6b.20261231-15
+sha_amd64=53292d016b49834d2c52b616f8889f0668ccefa7139beff00e629def345c4006
+sha_arm64=b151e833fd47e2708116a6eaeb81013c745498e5b72aec0b4e180999d5b83c24
 base="https://github.com/jia42520/GOSTC-Releases/releases/download/$tag"
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 usage() {
     echo '用法：sudo sh install.sh [--online | --offline] [--port 8080] [--access auto|local|IP] [--check]'
-    echo '在线默认识别公网 IP。--offline 默认仅本机，也可以显式指定 IP。'
+    echo '在线识别公网 IP 并申请受信任证书，需 TCP 80 或 443 入站。--offline 默认仅本机，也可以显式指定 IP。'
     echo '默认优先使用脚本目录内的完整离线包，找不到时从 GitHub 公开下载。'
     echo '--offline 只使用本地安装包，缺少系统依赖时停止，不调用 APT。'
     echo '--check 仅校验程序和系统，不安装软件、启动服务或更改配置。'
@@ -62,6 +62,7 @@ main() {
     if [ "$mode" = --offline ]; then
         [ "$access" != auto ] || fail '离线模式不查询公网 IP，请使用 local 或指定 IP'
         access=${access:-local}
+        export GOSTC_WIZARD_OFFLINE=1
     fi
     [ -f /etc/os-release ] || fail '请在 Debian 13 主机上运行'
     . /etc/os-release
