@@ -1,6 +1,6 @@
 # GOSTC 节点与客户端安装、升级和验收
 
-[下载中心](https://github.com/jia42520/GOSTC-Releases) · [最新稳定版](https://github.com/jia42520/GOSTC-Releases/releases/latest) · [面板部署与升级](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md)
+[复制部署命令](https://jia42520.github.io/GOSTC-Releases/r13/) · [修订版 13 下载](https://github.com/jia42520/GOSTC-Releases/releases/tag/v2.0.11-6b.20261231-13) · [最新稳定版](https://github.com/jia42520/GOSTC-Releases/releases/latest) · [面板部署与升级](https://github.com/jia42520/GOSTC-Releases/blob/main/INSTALL.md)
 
 ## 1　先选运行方式
 
@@ -206,7 +206,9 @@ sudo gostcctl status client
 
 ## 8　升级后逐项核对配置与流量
 
-从修订版 11 升至 12，请先从面板开始，再升级节点和所有客户端。升级前后都要保留流量队列目录及其隐藏文件。原连接在重启时断开，重新建立隧道后才会协商新版计量方式。等待待补报记录清空，再按下面的流程复核账单。中途断电后，出口已接收的在途字节可能高于对端已完成请求的字节数。
+升级到修订版 13 时，先备份并更新面板，再依次升级节点、客户端和 P2P 访问端。Debian 服务用 `gostcctl version` 核对 `2.0.11+6b.20261231-13`，独立程序用 `gostc -version` 核对 `v2.0.11-6b.20261231-13`。设备上报的协议版本保持兼容，核对安装结果请以程序输出为准。
+
+升级前后都要保留流量队列目录及其隐藏文件。原连接在重启时断开，重新建立隧道后才会协商计量方式。确认原设备编号和地址不变，核验 TCP 与 UDP 往返，等待补报完成后复核账单。中途断电后，出口已接收的在途字节可能高于对端已完成请求的字节数。
 
 ### 修订版 10 升至 11 的历史示例
 
